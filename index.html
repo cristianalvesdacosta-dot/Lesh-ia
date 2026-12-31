@@ -27,7 +27,7 @@ button,.btn{min-height:46px}nav{background:#1b171a}.fr{position:relative}
 @media print{body{background:#fff;color:#000}header,nav,main,dialog{display:none!important}#print{display:block;padding:10px}#print img{max-width:70%}#print section{break-inside:avoid;border-top:1px solid #999}}
 .fr:after,.fr i{display:none}#gv{position:absolute;inset:0;height:100%;pointer-events:none}
 </style></head><body>
-<header><h1>Lash Mapping Studio</h1><small>v9</small></header>
+<header><h1>Lash Mapping Studio</h1><small>v11</small></header>
 <nav><button data-t="an" class="on">Análise IA</button><button data-t="cl">Clientes</button><button data-t="ag">Agenda</button></nav>
 <main>
 <section id="an">
@@ -46,7 +46,9 @@ button,.btn{min-height:46px}nav{background:#1b171a}.fr{position:relative}
 <div class="row"><button id="exp">Exportar card PNG</button><button id="save" class="p">Salvar na ficha da cliente</button></div></div></div>
 </section>
 <section id="cl" hidden><input id="q" placeholder="Buscar por nome ou WhatsApp"><div class="row"><button id="out">Baixar backup</button><label class="btn" style="margin:0">Restaurar backup<input id="in" type="file" accept=".json" hidden></label></div><div id="lista"></div></section>
-<section id="ag" hidden><div id="agenda"></div></section>
+<section id="ag" hidden><h2>Vagas da semana</h2><details class="card"><summary>Configurar meus horários</summary><label>Nome do estúdio<input id="gn"></label><label>Seu WhatsApp com DDD<input id="gz" inputmode="tel"></label><label>Horários de atendimento (separados por vírgula)<input id="gh"></label><label>Duração de cada atendimento (minutos)<input id="gd" type="number" min="15" step="15"></label><div class="row chk" id="gw"><label><input type="checkbox" value="0"> Dom</label><label><input type="checkbox" value="1" checked> Seg</label><label><input type="checkbox" value="2" checked> Ter</label><label><input type="checkbox" value="3" checked> Qua</label><label><input type="checkbox" value="4" checked> Qui</label><label><input type="checkbox" value="5" checked> Sex</label><label><input type="checkbox" value="6" checked> Sáb</label></div></details>
+<label>Período<select id="per"><option value="0">Próximos 7 dias</option><option value="7">Semana seguinte</option></select></label><div class="card" id="vagas"></div>
+<div class="row"><button id="vz" class="p">Enviar no WhatsApp</button><button id="vi">Imagem para status e stories</button><button id="vc">Copiar link</button></div><h2>Marcados</h2><div id="agenda"></div></section>
 </main>
 
 <dialog id="dlg"><form id="f" method="dialog">
@@ -58,10 +60,16 @@ button,.btn{min-height:46px}nav{background:#1b171a}.fr{position:relative}
 <h2>Próximo retorno</h2>
 <label>Prazo<select id="prazo"><option value="15">15 dias</option><option value="21" selected>21 dias</option><option value="30">30 dias</option><option value="">Data personalizada</option><option value="0">Não agendar</option></select></label>
 <label>Data<input id="rData" type="date"></label><label>Horário<input id="rHora" type="time" value="09:00"></label>
-<label>Serviço<select id="serv"><option>Manutenção 15 dias</option><option selected>Manutenção 21 dias</option><option>Nova Aplicação</option><option>Remoção</option></select></label>
+<label>Serviço<select id="serv"><option>Manutenção 15 dias</option><option selected>Manutenção 21 dias</option><option>Nova Aplicação</option><option>Troca de estilo</option><option>Remoção</option></select></label>
 <div class="row"><button type="button" id="cancel">Cancelar</button><button class="p">Salvar</button></div></form></dialog>
 
 <div id="print"></div>
+<dialog id="dc"><form id="fc"><h2>Encerrar atendimento</h2><label>Resultado<select id="st"><option value="feito">Realizado</option><option value="faltou">Cliente faltou</option><option value="cancelado">Cancelado</option></select></label>
+<label>O que foi feito<select id="feito"><option>Manutenção 15 dias</option><option>Manutenção 21 dias</option><option>Nova Aplicação</option><option>Troca de estilo</option><option>Remoção</option></select></label><label>Estilo<select id="est"><option value="">Não se aplica</option><option>Natural</option><option>Boneca</option><option>Gatinho</option><option>Esquilo</option><option>Aberto</option><option>Fox</option></select></label>
+<label>Valor cobrado (R$)<input id="val" type="number" min="0" step="0.01" inputmode="decimal"></label><label>Observações<textarea id="nota"></textarea></label>
+<label>Já marcar o retorno<select id="ret"><option value="0">Não</option><option value="15">Em 15 dias</option><option value="21">Em 21 dias</option><option value="30">Em 30 dias</option></select></label><label>Horário do retorno<input id="rh" type="time" value="09:00"></label>
+<div class="row"><button type="button" data-x>Voltar</button><button class="p">Salvar no histórico</button></div></form></dialog>
+<dialog id="dm"><form id="fm"><h2>Agendamento</h2><label>Data<input id="md" type="date" required></label><label>Horário<input id="mh" type="time" required></label><label>Serviço<select id="ms"><option>Manutenção 15 dias</option><option>Manutenção 21 dias</option><option>Nova Aplicação</option><option>Troca de estilo</option><option>Remoção</option></select></label><div class="row"><button type="button" data-x>Voltar</button><button class="p">Salvar</button></div></form></dialog>
 <script type="module">
 const $=i=>document.getElementById(i),cv=$('cv'),cx=cv.getContext('2d');
 const V='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
@@ -211,23 +219,65 @@ n.sessions.push({cid:c.id,data:$('data').value,map:$('map').value,curv:$('curv')
 if($('prazo').value!=='0')n.appts.push({id:'a'+Date.now(),cid:c.id,data:$('rData').value,hora:$('rHora').value,serv:$('serv').value});
 if(persist(n)){$('dlg').close();render();say('Ficha salva.')}};
 
-function apptHTML(a){const c=db.clients.find(c=>c.id===a.cid);if(!c)return'';const hoje=iso(new Date()),z=c.zap.length>11&&c.zap.startsWith('55')?c.zap:'55'+c.zap;
-const m=`Olá, ${c.nome}! Passando para confirmar seu horário: ${a.serv}, dia ${br(a.data)} às ${a.hora}. Posso confirmar?`;
-return `<div class="card ${a.data<hoje?'atr':a.data===hoje?'hoje':''}"><b>${esc(c.nome)}</b> ${a.data<hoje?'(atrasado)':a.data===hoje?'(hoje)':''}<br>${esc(br(a.data))} às ${esc(a.hora)}, ${esc(a.serv)}<div class="row"><a class="btn p" target="_blank" rel="noopener" href="https://wa.me/${esc(z.replace(/\D/g,''))}?text=${encodeURIComponent(m)}">Confirmar no WhatsApp</a><button data-ok="${esc(a.id)}">Concluir</button></div></div>`}
-function render(){const ap=[...db.appts].sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora));
-$('agenda').innerHTML=ap.map(apptHTML).join('')||'<p>Nenhum retorno marcado. Salve um atendimento para agendar.</p>';
+const NOME={feito:'Realizado',faltou:'Faltou',cancelado:'Cancelado'},reais=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+function zapURL(c,m){const z=c.zap.length>11&&c.zap.startsWith('55')?c.zap:'55'+c.zap;return `https://wa.me/${esc(z.replace(/\D/g,''))}?text=${encodeURIComponent(m)}`}
+function apptHTML(a){const c=db.clients.find(c=>c.id===a.cid);if(!c)return'';const h=iso(new Date());
+return `<div class="card ${a.data<h?'atr':a.data===h?'hoje':''}"><b>${esc(c.nome)}</b> ${a.data<h?'(atrasado)':a.data===h?'(hoje)':''}<br>${esc(br(a.data))} às ${esc(a.hora)}, ${esc(a.serv)}<div class="row"><a class="btn p" target="_blank" rel="noopener" href="${zapURL(c,`Olá, ${c.nome}! Passando para confirmar seu horário: ${a.serv}, dia ${br(a.data)} às ${a.hora}. Posso confirmar?`)}">Confirmar no WhatsApp</a></div><div class="row"><button data-ok="${esc(a.id)}">Concluir</button><button data-re="${esc(a.id)}">Remarcar</button></div></div>`}
+const historico=id=>[...db.sessions.filter(s=>s.cid===id).map(s=>({data:s.data,h:`<b>${esc(br(s.data))}: mapa ${esc(s.map)}</b><br><img class="th" src="${esc(s.foto)}" alt="Foto do atendimento">${esc(s.tec||'')}, curvatura ${esc(s.curv)}, ${esc(s.esp)}<br>${esc(s.mm.join(' / '))} mm<br>Cola: ${esc(s.cola)}<br>${esc(s.obs)}`})),
+...db.appts.filter(a=>a.cid===id&&a.status).map(a=>({data:a.dia,h:`<b>${esc(br(a.dia))}: ${esc(a.feito||a.serv)}</b> (${NOME[a.status]||''})<br>${a.estilo?'Estilo: '+esc(a.estilo)+'<br>':''}${a.valor?reais(a.valor)+'<br>':''}${esc(a.nota||'')}`}))].sort((a,b)=>b.data.localeCompare(a.data)).map(x=>`<section class="card">${x.h}</section>`).join('');
+function resumo(id){const f=db.appts.filter(a=>a.cid===id&&a.status==='feito'),dias=[...f.map(a=>a.dia),...db.sessions.filter(s=>s.cid===id).map(s=>s.data)].sort();
+return{ultima:dias.at(-1),n:f.length,total:f.reduce((t,a)=>t+(+a.valor||0),0),faltas:db.appts.filter(a=>a.cid===id&&a.status==='faltou').length}}
+const txt=c=>`${c.nasc?'Nascimento: '+esc(br(c.nasc))+'<br>':''}Alergias e observações: ${esc(c.obs)||'-'}`;
+function render(){vagas();const ap=db.appts.filter(a=>!a.status).sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora)),lim=new Date();lim.setDate(lim.getDate()-30);
+const sumidas=db.clients.filter(c=>{const u=resumo(c.id).ultima;return u&&u<=iso(lim)&&!ap.some(a=>a.cid===c.id)});
+$('agenda').innerHTML=(ap.map(apptHTML).join('')||'<p>Nenhum retorno marcado.</p>')+(sumidas.length?'<h2>Para chamar de volta</h2>'+sumidas.map(c=>`<div class="card"><b>${esc(c.nome)}</b><br>Última visita: ${esc(br(resumo(c.id).ultima))}<div class="row"><a class="btn" target="_blank" rel="noopener" href="${zapURL(c,`Olá, ${c.nome}! Já faz um tempinho desde o seu último atendimento. Quer marcar um horário?`)}">Chamar no WhatsApp</a></div></div>`).join(''):'');
 const q=$('q').value.toLowerCase(),open=[...document.querySelectorAll('details[open]')].map(e=>e.id);
-$('lista').innerHTML=db.clients.filter(c=>(c.nome+c.zap).toLowerCase().includes(q)).map(c=>`<details class="card" id="${esc(c.id)}" ${open.includes(c.id)?'open':''}><summary><b>${esc(c.nome)}</b> ${esc(c.zap)}</summary><p>${c.nasc?'Nascimento: '+esc(br(c.nasc))+'<br>':''}${esc(c.obs)}</p>${ap.filter(a=>a.cid===c.id).map(apptHTML).join('')}${db.sessions.filter(s=>s.cid===c.id).reverse().map(s=>`<div class="card"><img class="th" src="${esc(s.foto)}" alt="Foto do atendimento"><b>${esc(br(s.data))}: ${esc(s.map)}</b><br>${esc(s.tec||'')}<br>Curvatura ${esc(s.curv)}, ${esc(s.esp)}<br>${esc(s.mm.join(' / '))} mm<br>Cola: ${esc(s.cola)}<br>${esc(s.obs)}</div>`).join('')}<button class="p" data-pdf="${esc(c.id)}">Gerar PDF / imprimir</button> <button data-del="${esc(c.id)}">Excluir cliente</button></details>`).join('')||'<p>Nenhuma cliente encontrada.</p>'}
+$('lista').innerHTML=db.clients.filter(c=>(c.nome+c.zap).toLowerCase().includes(q)).map(c=>{const m=resumo(c.id),id=esc(c.id);return `<details class="card" id="${id}" ${open.includes(c.id)?'open':''}><summary><b>${esc(c.nome)}</b> ${esc(c.zap)}</summary><p>${txt(c)}</p><p>Última visita: ${m.ultima?esc(br(m.ultima)):'-'}<br>Retornos realizados: ${m.n}, faltas: ${m.faltas}<br>Total registrado: ${reais(m.total)}</p><div class="row"><button class="p" data-novo="${id}">Agendar</button><button data-ed="${id}">Editar dados</button></div>${ap.filter(a=>a.cid===c.id).map(apptHTML).join('')}<h2>Histórico</h2>${historico(c.id)||'<p>Ainda sem histórico.</p>'}<button data-pdf="${id}">Gerar PDF / imprimir</button> <button data-del="${id}">Excluir cliente</button></details>`}).join('')||'<p>Nenhuma cliente encontrada.</p>'}
 $('q').oninput=render;
-document.querySelector('main').addEventListener('click',e=>{const {ok,del,pdf}=e.target.dataset;
-if(pdf){const c=db.clients.find(c=>c.id===pdf);$('print').innerHTML=`<h2>Ficha: ${esc(c.nome)}</h2><p>WhatsApp: ${esc(c.zap)}<br>Nascimento: ${c.nasc?esc(br(c.nasc)):'-'}<br>Alergias e observações: ${esc(c.obs)}</p>`+db.sessions.filter(s=>s.cid===pdf).reverse().map(s=>`<section><h3>${esc(br(s.data))}: ${esc(s.map)}</h3><img src="${esc(s.foto)}"><p>${esc(s.tec||'')}, curvatura ${esc(s.curv)}, ${esc(s.esp)}<br>Interno → externo: ${esc(s.mm.join(' / '))} mm<br>Cola: ${esc(s.cola)}<br>${esc(s.obs)}</p></section>`).join('');
-const im=[...$('print').querySelectorAll('img')];Promise.all(im.map(i=>i.decode().catch(()=>{}))).then(()=>print());return}
-if(ok&&confirm('Marcar como concluído?'))persist({...db,appts:db.appts.filter(a=>a.id!==ok)});
-else if(del&&confirm('Excluir a cliente e todo o histórico?'))persist({clients:db.clients.filter(c=>c.id!==del),sessions:db.sessions.filter(s=>s.cid!==del),appts:db.appts.filter(a=>a.cid!==del)});else return;render()});
+const cfg=()=>({nome:'',zap:'',horas:'09:00, 11:00, 14:00, 16:00',dur:120,dias:[1,2,3,4,5,6],...db.cfg}),min=h=>+h.slice(0,2)*60+ +h.slice(3);
+const diaTxt=d=>new Date(d+'T12:00').toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'});
+function livres(){const c=cfg(),agora=new Date(),out=[],hs=(c.horas.match(/\b([01]?\d|2[0-3]):[0-5]\d\b/g)||[]).map(h=>h.padStart(5,'0')).sort();
+for(let i=0;i<7;i++){const d=new Date();d.setDate(d.getDate()+i+ +$('per').value);if(!c.dias.includes(d.getDay()))continue;const dt=iso(d);
+const l=hs.filter(h=>(dt!==iso(agora)||min(h)>agora.getHours()*60+agora.getMinutes())&&!db.appts.some(a=>!a.status&&a.data===dt&&Math.abs(min(a.hora)-min(h))<c.dur));if(l.length)out.push([dt,l])}return out}
+function vagas(){const c=cfg();if(!document.activeElement?.closest('details')){$('gn').value=c.nome;$('gz').value=c.zap;$('gh').value=c.horas;$('gd').value=c.dur;[...$('gw').querySelectorAll('input')].forEach(x=>x.checked=c.dias.includes(+x.value))}
+$('vagas').innerHTML=livres().map(([d,l])=>`<p><b>${diaTxt(d)}</b><br>${l.join('  |  ')}</p>`).join('')||'Sem vagas neste período.'}
+['gn','gz','gh','gd','gw'].forEach(i=>$(i).onchange=()=>{persist({...db,cfg:{nome:$('gn').value.trim(),zap:$('gz').value.replace(/\D/g,''),horas:$('gh').value,dur:+$('gd').value||120,dias:[...$('gw').querySelectorAll(':checked')].map(x=>+x.value)}});vagas()});
+$('per').onchange=vagas;
+function link(){const c=cfg();if(c.zap.length<10){alert('Informe seu WhatsApp em "Configurar meus horários".');return}if(!livres().length){alert('Sem vagas neste período.');return}
+return location.origin+location.pathname+'#vagas='+encodeURIComponent(JSON.stringify({n:c.nome,z:c.zap,d:livres()}))}
+$('vz').onclick=()=>{const u=link();if(u)open('https://wa.me/?text='+encodeURIComponent(`Agenda aberta! ${cfg().nome}\n\n${livres().map(([d,l])=>diaTxt(d)+': '+l.join(', ')).join('\n')}\n\nEscolha seu horário: ${u}`))};
+$('vc').onclick=()=>{const u=link();if(u)navigator.clipboard.writeText(u).then(()=>alert('Link copiado. Cole na bio do Instagram ou no sticker de link.'),()=>prompt('Copie o link',u))};
+$('vi').onclick=()=>{const l=livres();if(!l.length)return alert('Sem vagas neste período.');const c=document.createElement('canvas'),x=c.getContext('2d');c.width=1080;c.height=1920;x.fillStyle='#1b1618';x.fillRect(0,0,1080,1920);x.textAlign='center';
+x.fillStyle='#f0cdb9';x.font='italic 90px Georgia';x.fillText('Agenda aberta',540,230);x.font='44px sans-serif';x.fillText(cfg().nome,540,310,980);
+l.forEach(([d,h],i)=>{const y=450+i*175;x.fillStyle='#f0cdb9';x.font='bold 46px sans-serif';x.fillText(diaTxt(d),540,y);x.fillStyle='#fff';x.font='46px sans-serif';x.fillText(h.join('   '),540,y+68,1000)});
+x.font='40px sans-serif';x.fillStyle='#f0cdb9';x.fillText('Chame no WhatsApp para reservar',540,1790);
+c.toBlob(b=>{const f=new File([b],'agenda.png',{type:'image/png'});navigator.canShare?.({files:[f]})?navigator.share({files:[f]}).catch(()=>{}):download(b,'agenda.png')})};
+function reserva(){let v;try{v=JSON.parse(decodeURIComponent(location.hash.slice(7)))}catch(e){return}
+const z=String(v.z).replace(/\D/g,'');const zz=z.length>11&&z.startsWith('55')?z:'55'+z;document.querySelector('nav').hidden=true;document.querySelector('header').innerHTML=`<h1>${esc(v.n||'Agenda aberta')}</h1>`;
+document.querySelector('main').innerHTML='<p>Toque no horário que você quer. A reserva só vale depois da confirmação.</p>'+v.d.filter(([d])=>/^\d{4}-\d\d-\d\d$/.test(d)&&d>=iso(new Date())).map(([d,l])=>`<div class="card"><b>${diaTxt(d)}</b><div class="row">${l.map(h=>`<a class="btn" href="https://wa.me/${zz}?text=${encodeURIComponent(`Olá! Quero reservar ${diaTxt(d)} às ${h}. Meu nome é `)}">${esc(h)}</a>`).join('')}</div></div>`).join('')}
+let alvo,cliente;
+function abrirAg(a){$('fm').reset();$('md').value=a?.data||iso(new Date());$('mh').value=a?.hora||'09:00';if(a)$('ms').value=a.serv;$('dm').showModal()}
+document.querySelector('main').addEventListener('click',e=>{const {ok,re,novo,ed,del,pdf}=e.target.dataset;
+if(ok){alvo=db.appts.find(a=>a.id===ok);$('fc').reset();$('feito').value=alvo.serv;$('dc').showModal()}
+if(re){alvo=db.appts.find(a=>a.id===re);cliente=alvo.cid;abrirAg(alvo)}
+if(novo){alvo=null;cliente=novo;abrirAg()}
+if(ed){const c=db.clients.find(c=>c.id===ed),nome=prompt('Nome',c.nome);if(nome===null)return;const zap=prompt('WhatsApp com DDD',c.zap);if(zap===null)return;const obs=prompt('Alergias e observações',c.obs||'');if(obs===null)return;
+const z=zap.replace(/\D/g,'');if(!nome.trim()||z.length<10)return alert('Informe o nome e o WhatsApp com DDD.');persist({...db,clients:db.clients.map(x=>x===c?{...c,nome:nome.trim(),zap:z,obs}:x)});render()}
+if(del&&confirm('Excluir a cliente e todo o histórico?')){persist({...db,clients:db.clients.filter(c=>c.id!==del),sessions:db.sessions.filter(s=>s.cid!==del),appts:db.appts.filter(a=>a.cid!==del)});render()}
+if(pdf){const c=db.clients.find(c=>c.id===pdf);$('print').innerHTML=`<h2>Ficha: ${esc(c.nome)}</h2><p>WhatsApp: ${esc(c.zap)}<br>${txt(c)}</p>${historico(pdf)}`;
+Promise.all([...$('print').querySelectorAll('img')].map(i=>i.decode().catch(()=>{}))).then(()=>print())}});
+document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+$('fm').onsubmit=e=>{e.preventDefault();const d={data:$('md').value,hora:$('mh').value,serv:$('ms').value};
+const ocup=db.appts.find(a=>a!==alvo&&!a.status&&a.data===d.data&&Math.abs(min(a.hora)-min(d.hora))<cfg().dur);if(ocup&&!confirm('Já existe horário marcado às '+ocup.hora+'. Marcar mesmo assim?'))return;
+if(persist({...db,appts:alvo?db.appts.map(a=>a===alvo?{...a,...d}:a):[...db.appts,{id:'a'+Date.now(),cid:cliente,...d}]})){$('dm').close();render()}};
+$('fc').onsubmit=e=>{e.preventDefault();const h=iso(new Date()),st=$('st').value,ok=st==='feito';
+const appts=db.appts.map(a=>a===alvo?{...a,status:st,dia:a.data<h?a.data:h,feito:ok?$('feito').value:a.serv,estilo:ok?$('est').value:'',valor:ok?$('val').value:'',nota:$('nota').value}:a),n=+$('ret').value;
+if(n){const d=new Date();d.setDate(d.getDate()+n);appts.push({id:'a'+Date.now(),cid:alvo.cid,data:iso(d),hora:$('rh').value||'09:00',serv:n<30?`Manutenção ${n} dias`:'Nova Aplicação'})}
+if(persist({...db,appts})){$('dc').close();render()}};
 document.querySelector('nav').onclick=e=>{const t=e.target.dataset.t;if(!t)return;stop();['an','cl','ag'].forEach(i=>$(i).hidden=i!==t);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b===e.target));render()};
 
 $('out').onclick=()=>download(new Blob([JSON.stringify(db)],{type:'application/json'}),`backup-lash-${iso(new Date())}.json`);
 $('in').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(![d.clients,d.sessions,d.appts].every(Array.isArray))throw 0;
 if(confirm('Substituir todos os dados atuais?')&&persist(d)){render();alert('Backup importado.')}}catch(x){alert('Arquivo de backup inválido.')}e.target.value=''};
-render();
+render();if(location.hash.startsWith('#vagas='))reserva();onhashchange=()=>location.reload();
 </script></body></html>
