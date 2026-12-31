@@ -27,7 +27,7 @@ button,.btn{min-height:46px}nav{background:#1b171a}.fr{position:relative}
 @media print{body{background:#fff;color:#000}header,nav,main,dialog{display:none!important}#print{display:block;padding:10px}#print img{max-width:70%}#print section{break-inside:avoid;border-top:1px solid #999}}
 .fr:after,.fr i{display:none}#gv{position:absolute;inset:0;height:100%;pointer-events:none}
 </style></head><body>
-<header><h1>Lash Mapping Studio</h1><small>v6</small></header>
+<header><h1>Lash Mapping Studio</h1><small>v7</small></header>
 <nav><button data-t="an" class="on">Análise IA</button><button data-t="cl">Clientes</button><button data-t="ag">Agenda</button></nav>
 <main>
 <section id="an">
@@ -35,7 +35,7 @@ button,.btn{min-height:46px}nav{background:#1b171a}.fr{position:relative}
 <div id="camBox" hidden><div class="fr"><video id="vid" playsinline muted></video><canvas id="gv"></canvas></div><p id="dica" role="status" style="text-align:center;font-weight:600"></p><div class="row"><button id="flip">Virar câmera</button><button id="shot" class="p">Tirar foto</button></div></div>
 <p id="msg" role="status">Guia da foto: rosto de frente, boa luz, olhos abertos olhando para a lente. Sem óculos e sem cabelo sobre os olhos.</p>
 <div id="res" class="cols" hidden>
-<div><canvas id="cv"></canvas><div class="row chk"><label><input type="checkbox" id="tM"> 478 pontos</label><label><input type="checkbox" id="tS" checked> Simetria</label><label><input type="checkbox" id="tZ" checked> Mapping</label></div></div>
+<div><canvas id="cv"></canvas><div id="zooms"><canvas id="z0"></canvas><br><canvas id="z1"></canvas></div><div class="row chk"><label><input type="checkbox" id="tM"> 478 pontos</label><label><input type="checkbox" id="tS" checked> Simetria</label><label><input type="checkbox" id="tZ" checked> Mapping</label></div></div>
 <div><div class="card" id="an_txt"></div>
 <label>Estilo<select id="map"></select></label>
 <div class="row"><label>Curvatura<select id="curv"><option>C</option><option>CC</option><option>D</option><option>B</option><option>L</option><option>M</option></select></label><label>Espessura<select id="esp"><option>0.05</option><option selected>0.07</option><option>0.10</option><option>0.12</option><option>0.15</option></select></label></div>
@@ -104,13 +104,19 @@ if(f){sm=f.map((q,i)=>{const a={x:q.x*W,y:q.y*H},o=sm?.[i]||a;return{x:o.x+(a.x-
 else{sm=null;x.strokeStyle=cor;x.lineWidth=W/120;x.setLineDash([W/30,W/50]);x.beginPath();x.ellipse(n.x,n.y,n.a,n.b,0,0,7);x.stroke()}
 if(d.textContent!==t)d.textContent=t;d.style.color=cor};tick()}
 
+function rot(c,a){const o=document.createElement('canvas'),k=Math.abs(Math.cos(a)),n=Math.abs(Math.sin(a)),x=o.getContext('2d');o.width=c.width*k+c.height*n;o.height=c.width*n+c.height*k;x.translate(o.width/2,o.height/2);x.rotate(a);x.drawImage(c,-c.width/2,-c.height/2);return o}
+function aviso(){const l=(a,b)=>Math.hypot(pts[a].x-pts[b].x,pts[a].y-pts[b].y),p=[];
+if(Math.abs(pts[1].x-(pts[234].x+pts[454].x)/2)>l(234,454)*.08)p.push('o rosto está virado de lado');
+if((l(159,145)/l(33,133)+l(386,374)/l(263,362))/2<.18)p.push('os olhos estão quase fechados');
+return p.length?'Atenção: '+p.join(' e ')+'. As medidas podem sair erradas, de preferência peça outra foto.':'Foto ajustada. Confira as sugestões antes de aplicar.'}
 async function analyze(src,w,h){const k=Math.min(1,1080/Math.max(w,h));const c=document.createElement('canvas');c.width=w*k;c.height=h*k;c.getContext('2d').drawImage(src,0,0,c.width,c.height);
 $('res').hidden=true;pts=null;
-try{await load();say('Analisando...');let r=lm.detect(c);
-const f=r.faceLandmarks[0];if(f){const g=Math.atan2((f[263].y-f[33].y)*c.height,(f[263].x-f[33].x)*c.width);
-if(Math.abs(g)>.008){const o=document.createElement('canvas');o.width=c.width;o.height=c.height;o.getContext('2d').drawImage(c,0,0);const x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);x.translate(c.width/2,c.height/2);x.rotate(-g);x.drawImage(o,-c.width/2,-c.height/2);r=lm.detect(c)}}
+try{await load();say('Analisando...');let d=c,r=lm.detect(d);
+for(const a of[90,-90,180]){if(r.faceLandmarks.length)break;d=rot(c,a*Math.PI/180);r=lm.detect(d)}
+let f=r.faceLandmarks[0];if(f){const g=Math.atan2((f[263].y-f[33].y)*d.height,(f[263].x-f[33].x)*d.width);if(Math.abs(g)>.008){d=rot(d,-g);r=lm.detect(d);f=r.faceLandmarks[0]}}
+if(f){const X=f.map(p=>p.x*d.width),Y=f.map(p=>p.y*d.height),a=Math.min(...X),b=Math.max(...X),t=Math.min(...Y),u=Math.max(...Y),x0=Math.max(0,a-(b-a)*.35),y0=Math.max(0,t-(u-t)*.4),w0=Math.min(d.width,b+(b-a)*.35)-x0,h0=Math.min(d.height,u+(u-t)*.3)-y0,m=Math.min(2,1080/Math.max(w0,h0)),o=document.createElement('canvas');o.width=w0*m;o.height=h0*m;o.getContext('2d').drawImage(d,x0,y0,w0,h0,0,0,o.width,o.height);const r2=lm.detect(o);if(r2.faceLandmarks.length){d=o;r=r2}}
 if(!r.faceLandmarks.length)return say('Nenhum rosto detectado. Tire a foto de frente, mais perto e com boa luz.');
-img=c;pts=r.faceLandmarks[0].map(p=>({x:p.x*c.width,y:p.y*c.height}));measure();$('res').hidden=false;draw();say('Análise pronta. Confira as sugestões antes de aplicar.')}
+img=d;pts=r.faceLandmarks[0].map(p=>({x:p.x*d.width,y:p.y*d.height}));measure();$('res').hidden=false;draw();say(aviso())}
 catch(e){say('Não foi possível carregar a IA. Verifique a internet e tente de novo.')}}
 
 function measure(){const a=Math.atan2(pts[362].y-pts[133].y,pts[362].x-pts[133].x);
@@ -130,7 +136,16 @@ function curva(x,P,fecha,cor,w){const n=P.length,at=i=>P[fecha?(i+n)%n:Math.max(
 for(let i=0;i<(fecha?n:n-1);i++){const a=at(i-1),b=at(i),c=at(i+1),d=at(i+2);x.bezierCurveTo(b.x+(c.x-a.x)/6,b.y+(c.y-a.y)/6,c.x-(d.x-b.x)/6,c.y-(d.y-b.y)/6,c.x,c.y)}x.stroke()}
 function contorno(x,f,cor,w){curva(x,OVAL.map(i=>f[i]),true,cor,w);LIDS.forEach(l=>curva(x,l.map(i=>f[i]),false,'#ff4fa0',w*.8))}
 function line(a,b,c,w){cx.strokeStyle=c;cx.lineWidth=w;cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y);cx.stroke()}
-function draw(){if(!pts)return;cv.width=img.width;cv.height=img.height;cx.drawImage(img,0,0);const u=img.width/600;
+function zoom(){const on=$('tZ').checked,v=mms();$('zooms').hidden=!on;if(!on)return;
+LIDS.forEach((ids,e)=>{const c=$('z'+e),x=c.getContext('2d'),L=ids.map(i=>pts[i]);if(!e)L.reverse();
+const ew=Math.hypot(L[8].x-L[0].x,L[8].y-L[0].y),k=470/ew,mx=(L[0].x+L[8].x)/2,my=(L[0].y+L[8].y)/2,P=L.map(p=>({x:(p.x-mx)*k+350,y:(p.y-my)*k+290})),sg=e?1:-1;
+c.width=700;c.height=420;x.fillStyle='#000';x.fillRect(0,0,700,420);x.drawImage(img,mx-350/k,my-290/k,700/k,420/k,0,0,700,420);
+x.fillStyle='#000a';x.fillRect(0,0,700,90);curva(x,P,false,'#ff4fa0',4);
+v.forEach((m,z)=>{const q=(z+.5)/7*8,i=q|0,t=q-i,p={x:P[i].x+(P[i+1].x-P[i].x)*t,y:P[i].y+(P[i+1].y-P[i].y)*t},end={x:p.x+sg*(z-2)*.12*m*6.5,y:p.y-m*6.5},tx=50+(e?z:6-z)*100;
+line2(x,p,end,'#ffc2b0',5);line2(x,end,{x:tx,y:68},'#fff8',1.5);x.fillStyle='#fff';x.font='bold 40px sans-serif';x.textAlign='center';x.fillText(m,tx,55)});
+x.font='22px sans-serif';x.textAlign='left';x.fillStyle='#fff';x.strokeStyle='#000';x.lineWidth=4;const n=e?'Olho esquerdo (mm)':'Olho direito (mm)';x.strokeText(n,14,405);x.fillText(n,14,405)})}
+function line2(x,a,b,c,w){x.strokeStyle=c;x.lineWidth=w;x.beginPath();x.moveTo(a.x,a.y);x.lineTo(b.x,b.y);x.stroke()}
+function draw(){if(!pts)return;zoom();cv.width=img.width;cv.height=img.height;cx.drawImage(img,0,0);const u=img.width/600;
 if($('tM').checked){pts.forEach((p,i)=>(cx.fillStyle=i<468?'#9ff':'#ff4fa0',cx.fillRect(p.x,p.y,(i<468?1.6:3)*u,(i<468?1.6:3)*u)))}
 if($('tS').checked){const ext=(i,j)=>{const a=pts[i],b=pts[j],x=(b.x-a.x)*.2,y=(b.y-a.y)*.2;line({x:a.x-x,y:a.y-y},{x:b.x+x,y:b.y+y},'#fff9',u)};
 {const p=pts[133],q=pts[362],m={x:(p.x+q.x)/2,y:(p.y+q.y)/2},l=Math.hypot(q.x-p.x,q.y-p.y),dx=-(q.y-p.y)/l,dy=(q.x-p.x)/l,em=i=>{const k=((pts[i].x-m.x)*dx+(pts[i].y-m.y)*dy)*1.1;return{x:m.x+dx*k,y:m.y+dy*k}};line(em(10),em(152),'#fff9',u)}ext(33,263);ext(133,362);[[33,133],[263,362]].forEach(([o,i])=>line(pts[o],pts[i],'#ffd27f',u))}
@@ -139,7 +154,7 @@ if($('tZ').checked){contorno(cx,pts,'#f0cdb9',1.5*u);const v=mms(),up={x:pts[10]
 const at=f=>{const q=f*8,i=Math.min(7,q|0),r=q-i;return{x:L[i].x+(L[i+1].x-L[i].x)*r,y:L[i].y+(L[i+1].y-L[i].y)*r}};
 for(let z=0;z<=7;z++){const p=at(z/7);line(p,{x:p.x+up.x*ew*.25,y:p.y+up.y*ew*.25},'#e0ac9d88',u)}
 v.forEach((m,z)=>{const p=at((z+.5)/7),l=ew*m*.033,s=sg*(z-2)*.12,e={x:p.x+(up.x+s)*l,y:p.y+up.y*l};line(p,e,'#ffc2b0',2*u);
-cx.font=`bold ${Math.max(10,ew*.11)}px sans-serif`;cx.textAlign='center';cx.fillStyle='#fff';cx.strokeStyle='#000';cx.lineWidth=3*u;const y=e.y-4*u-(z%2)*ew*.13;cx.strokeText(m,e.x,y);cx.fillText(m,e.x,y)})})}}
+})})}}
 function passos(){const m=mms(),pico=m.indexOf(Math.max(...m))+1,e=esc($('esp').value);
 $('passos').innerHTML=`<b>${esc($('map').value)}, ${esc($('tec').value)}</b><ol>${[
 'Confirme alergias, higienize os cílios e seque bem.',
@@ -164,9 +179,9 @@ $('shot').onclick=()=>{const v=$('vid');if(!v.videoWidth)return;const c=document
 $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;stop();const i=new Image(),url=URL.createObjectURL(f);i.onload=()=>{analyze(i,i.width,i.height);URL.revokeObjectURL(url)};i.onerror=()=>say('Não consegui abrir essa imagem. Use JPG ou PNG.');i.src=url;e.target.value=''};
 
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),999)}
-$('exp').onclick=()=>{draw();const c=document.createElement('canvas'),x=c.getContext('2d'),w=cv.width,u=w/600;c.width=w;c.height=cv.height+150*u;
-x.fillStyle='#1b1a1d';x.fillRect(0,0,w,c.height);x.drawImage(cv,0,0);x.fillStyle='#e0ac9d';x.font=`italic ${30*u}px Georgia`;x.fillText('Mapping '+$('map').value,20*u,cv.height+42*u);
-x.fillStyle='#fff';x.font=`${21*u}px sans-serif`;[`${$('tec').value}, curvatura ${$('curv').value}, ${$('esp').value}`,'Interno → externo (mm):',mms().join('  |  ')].forEach((t,i)=>x.fillText(t,20*u,cv.height+(75+i*30)*u));
+$('exp').onclick=()=>{draw();const c=document.createElement('canvas'),x=c.getContext('2d'),w=cv.width,u=w/600;c.width=w;const zh=$('tZ').checked?w*.6:0,H=cv.height+zh*2;c.height=H+150*u;
+x.fillStyle='#1b1a1d';x.fillRect(0,0,w,c.height);x.drawImage(cv,0,0);if(zh)[0,1].forEach(e=>x.drawImage($('z'+e),0,cv.height+e*zh,w,zh));x.fillStyle='#e0ac9d';x.font=`italic ${30*u}px Georgia`;x.fillText('Mapping '+$('map').value,20*u,H+42*u);
+x.fillStyle='#fff';x.font=`${21*u}px sans-serif`;[`${$('tec').value}, curvatura ${$('curv').value}, ${$('esp').value}`,'Interno → externo (mm):',mms().join('  |  ')].forEach((t,i)=>x.fillText(t,20*u,H+(75+i*30)*u));
 c.toBlob(b=>download(b,'lash-mapping.png'))};
 
 $('save').onclick=()=>{$('f').reset();$('cid').innerHTML='<option value="">Nova cliente</option>'+db.clients.map(c=>`<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join('');$('novo').hidden=false;$('data').value=iso(new Date());prazo();$('dlg').showModal()};
