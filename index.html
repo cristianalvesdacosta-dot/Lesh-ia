@@ -27,7 +27,7 @@ button,.btn{min-height:46px}nav{background:#1b171a}.fr{position:relative}
 @media print{body{background:#fff;color:#000}header,nav,main,dialog{display:none!important}#print{display:block;padding:10px}#print img{max-width:70%}#print section{break-inside:avoid;border-top:1px solid #999}}
 .fr:after,.fr i{display:none}#gv{position:absolute;inset:0;height:100%;pointer-events:none}
 </style></head><body>
-<header><h1>Lash Mapping Studio</h1><small>v11</small></header>
+<header><h1>Lash Mapping Studio</h1><small>v12</small></header>
 <nav><button data-t="an" class="on">Análise IA</button><button data-t="cl">Clientes</button><button data-t="ag">Agenda</button></nav>
 <main>
 <section id="an">
@@ -46,9 +46,9 @@ button,.btn{min-height:46px}nav{background:#1b171a}.fr{position:relative}
 <div class="row"><button id="exp">Exportar card PNG</button><button id="save" class="p">Salvar na ficha da cliente</button></div></div></div>
 </section>
 <section id="cl" hidden><input id="q" placeholder="Buscar por nome ou WhatsApp"><div class="row"><button id="out">Baixar backup</button><label class="btn" style="margin:0">Restaurar backup<input id="in" type="file" accept=".json" hidden></label></div><div id="lista"></div></section>
-<section id="ag" hidden><h2>Vagas da semana</h2><details class="card"><summary>Configurar meus horários</summary><label>Nome do estúdio<input id="gn"></label><label>Seu WhatsApp com DDD<input id="gz" inputmode="tel"></label><label>Horários de atendimento (separados por vírgula)<input id="gh"></label><label>Duração de cada atendimento (minutos)<input id="gd" type="number" min="15" step="15"></label><div class="row chk" id="gw"><label><input type="checkbox" value="0"> Dom</label><label><input type="checkbox" value="1" checked> Seg</label><label><input type="checkbox" value="2" checked> Ter</label><label><input type="checkbox" value="3" checked> Qua</label><label><input type="checkbox" value="4" checked> Qui</label><label><input type="checkbox" value="5" checked> Sex</label><label><input type="checkbox" value="6" checked> Sáb</label></div></details>
+<section id="ag" hidden><h2>Vagas da semana</h2><details class="card"><summary>Configurar meus horários</summary><label>Nome do estúdio<input id="gn"></label><label>Seu WhatsApp com DDD<input id="gz" inputmode="tel"></label><label>Horários de atendimento (separados por vírgula)<input id="gh"></label><label>Duração de cada atendimento (minutos)<input id="gd" type="number" min="15" step="15"></label><label>Link do servidor (termina em /exec)<input id="ga"></label><label>Senha do servidor<input id="gs" type="password"></label><div class="row chk" id="gw"><label><input type="checkbox" value="0"> Dom</label><label><input type="checkbox" value="1" checked> Seg</label><label><input type="checkbox" value="2" checked> Ter</label><label><input type="checkbox" value="3" checked> Qua</label><label><input type="checkbox" value="4" checked> Qui</label><label><input type="checkbox" value="5" checked> Sex</label><label><input type="checkbox" value="6" checked> Sáb</label></div></details>
 <label>Período<select id="per"><option value="0">Próximos 7 dias</option><option value="7">Semana seguinte</option></select></label><div class="card" id="vagas"></div>
-<div class="row"><button id="vz" class="p">Enviar no WhatsApp</button><button id="vi">Imagem para status e stories</button><button id="vc">Copiar link</button></div><h2>Marcados</h2><div id="agenda"></div></section>
+<div class="row"><button id="vz" class="p">Enviar no WhatsApp</button><button id="vi">Imagem para status e stories</button><button id="vc">Copiar link</button></div><div class="row"><button id="br">Buscar reservas das clientes</button></div><h2>Marcados</h2><div id="agenda"></div></section>
 </main>
 
 <dialog id="dlg"><form id="f" method="dialog">
@@ -234,19 +234,29 @@ $('agenda').innerHTML=(ap.map(apptHTML).join('')||'<p>Nenhum retorno marcado.</p
 const q=$('q').value.toLowerCase(),open=[...document.querySelectorAll('details[open]')].map(e=>e.id);
 $('lista').innerHTML=db.clients.filter(c=>(c.nome+c.zap).toLowerCase().includes(q)).map(c=>{const m=resumo(c.id),id=esc(c.id);return `<details class="card" id="${id}" ${open.includes(c.id)?'open':''}><summary><b>${esc(c.nome)}</b> ${esc(c.zap)}</summary><p>${txt(c)}</p><p>Última visita: ${m.ultima?esc(br(m.ultima)):'-'}<br>Retornos realizados: ${m.n}, faltas: ${m.faltas}<br>Total registrado: ${reais(m.total)}</p><div class="row"><button class="p" data-novo="${id}">Agendar</button><button data-ed="${id}">Editar dados</button></div>${ap.filter(a=>a.cid===c.id).map(apptHTML).join('')}<h2>Histórico</h2>${historico(c.id)||'<p>Ainda sem histórico.</p>'}<button data-pdf="${id}">Gerar PDF / imprimir</button> <button data-del="${id}">Excluir cliente</button></details>`}).join('')||'<p>Nenhuma cliente encontrada.</p>'}
 $('q').oninput=render;
-const cfg=()=>({nome:'',zap:'',horas:'09:00, 11:00, 14:00, 16:00',dur:120,dias:[1,2,3,4,5,6],...db.cfg}),min=h=>+h.slice(0,2)*60+ +h.slice(3);
+const cfg=()=>({nome:'',zap:'',horas:'09:00, 11:00, 14:00, 16:00',dur:120,dias:[1,2,3,4,5,6],api:'',senha:'',...db.cfg}),min=h=>+h.slice(0,2)*60+ +h.slice(3);
 const diaTxt=d=>new Date(d+'T12:00').toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'});
-function livres(){const c=cfg(),agora=new Date(),out=[],hs=(c.horas.match(/\b([01]?\d|2[0-3]):[0-5]\d\b/g)||[]).map(h=>h.padStart(5,'0')).sort();
-for(let i=0;i<7;i++){const d=new Date();d.setDate(d.getDate()+i+ +$('per').value);if(!c.dias.includes(d.getDay()))continue;const dt=iso(d);
+function livres(off=+$('per').value,n=7){const c=cfg(),agora=new Date(),out=[],hs=(c.horas.match(/\b([01]?\d|2[0-3]):[0-5]\d\b/g)||[]).map(h=>h.padStart(5,'0')).sort();
+for(let i=0;i<n;i++){const d=new Date();d.setDate(d.getDate()+i+off);if(!c.dias.includes(d.getDay()))continue;const dt=iso(d);
 const l=hs.filter(h=>(dt!==iso(agora)||min(h)>agora.getHours()*60+agora.getMinutes())&&!db.appts.some(a=>!a.status&&a.data===dt&&Math.abs(min(a.hora)-min(h))<c.dur));if(l.length)out.push([dt,l])}return out}
-function vagas(){const c=cfg();if(!document.activeElement?.closest('details')){$('gn').value=c.nome;$('gz').value=c.zap;$('gh').value=c.horas;$('gd').value=c.dur;[...$('gw').querySelectorAll('input')].forEach(x=>x.checked=c.dias.includes(+x.value))}
+function vagas(){const c=cfg();if(!document.activeElement?.closest('details')){$('gn').value=c.nome;$('gz').value=c.zap;$('gh').value=c.horas;$('gd').value=c.dur;$('ga').value=c.api;$('gs').value=c.senha;[...$('gw').querySelectorAll('input')].forEach(x=>x.checked=c.dias.includes(+x.value))}
 $('vagas').innerHTML=livres().map(([d,l])=>`<p><b>${diaTxt(d)}</b><br>${l.join('  |  ')}</p>`).join('')||'Sem vagas neste período.'}
-['gn','gz','gh','gd','gw'].forEach(i=>$(i).onchange=()=>{persist({...db,cfg:{nome:$('gn').value.trim(),zap:$('gz').value.replace(/\D/g,''),horas:$('gh').value,dur:+$('gd').value||120,dias:[...$('gw').querySelectorAll(':checked')].map(x=>+x.value)}});vagas()});
+['gn','gz','gh','gd','ga','gs','gw'].forEach(i=>$(i).onchange=()=>{persist({...db,cfg:{api:$('ga').value.trim(),senha:$('gs').value,nome:$('gn').value.trim(),zap:$('gz').value.replace(/\D/g,''),horas:$('gh').value,dur:+$('gd').value||120,dias:[...$('gw').querySelectorAll(':checked')].map(x=>+x.value)}});vagas()});
 $('per').onchange=vagas;
-function link(){const c=cfg();if(c.zap.length<10){alert('Informe seu WhatsApp em "Configurar meus horários".');return}if(!livres().length){alert('Sem vagas neste período.');return}
-return location.origin+location.pathname+'#vagas='+encodeURIComponent(JSON.stringify({n:c.nome,z:c.zap,d:livres()}))}
-$('vz').onclick=()=>{const u=link();if(u)open('https://wa.me/?text='+encodeURIComponent(`Agenda aberta! ${cfg().nome}\n\n${livres().map(([d,l])=>diaTxt(d)+': '+l.join(', ')).join('\n')}\n\nEscolha seu horário: ${u}`))};
-$('vc').onclick=()=>{const u=link();if(u)navigator.clipboard.writeText(u).then(()=>alert('Link copiado. Cole na bio do Instagram ou no sticker de link.'),()=>prompt('Copie o link',u))};
+async function sincronizar(){const c=cfg();if(!c.api)return false;
+const r=await(await fetch(c.api,{method:'POST',body:JSON.stringify({acao:'publicar',senha:c.senha,nome:c.nome,zap:c.zap,vagas:livres(0,14)})})).json();if(r.erro)throw new Error(r.erro);
+const n=structuredClone(db);n.imp=n.imp||[];let novas=0;
+r.reservas.filter(x=>!n.imp.includes(x.id)).forEach(x=>{let cl=n.clients.find(k=>k.zap.slice(-8)===x.tel.slice(-8));if(!cl){cl={id:'c'+x.id,nome:x.nome,zap:x.tel,nasc:'',obs:''};n.clients.push(cl)}
+n.appts.push({id:'r'+x.id,cid:cl.id,data:x.data,hora:x.hora,serv:'Nova Aplicação'});n.imp.push(x.id);novas++});
+if(novas&&persist(n))render();return{novas}}
+const pagina=()=>new URL('agendar.html',location.href.split('#')[0]).href;
+const falha=e=>alert('Não consegui falar com o servidor: '+e.message);
+$('br').onclick=()=>{if(!cfg().api)return alert('Coloque o link do servidor em "Configurar meus horários".');sincronizar().then(r=>alert(r.novas?r.novas+' reserva(s) nova(s) na agenda.':'Nenhuma reserva nova.'),falha)};
+async function preparar(){if(!livres().length){alert('Sem vagas neste período.');return}try{await sincronizar()}catch(e){falha(e);return}
+const c=cfg(),lista=livres().map(([d,l])=>{const t=diaTxt(d);return `*${t[0].toUpperCase()+t.slice(1)}*\n${l.join('  |  ')}`}).join('\n\n');
+return `*Agenda aberta${c.nome?' - '+c.nome:''}*\n\n${lista}${c.api?'\n\n*Reserve seu horário:*\n'+pagina():''}`}
+$('vz').onclick=async()=>{const t=await preparar();if(t)location.href='https://wa.me/?text='+encodeURIComponent(t)};
+$('vc').onclick=()=>{if(!cfg().api)return alert('Configure o servidor primeiro.');sincronizar().catch(falha);navigator.clipboard.writeText(pagina()).then(()=>alert('Link copiado.'),()=>prompt('Copie o link',pagina()))};
 $('vi').onclick=()=>{const l=livres();if(!l.length)return alert('Sem vagas neste período.');const c=document.createElement('canvas'),x=c.getContext('2d');c.width=1080;c.height=1920;x.fillStyle='#1b1618';x.fillRect(0,0,1080,1920);x.textAlign='center';
 x.fillStyle='#f0cdb9';x.font='italic 90px Georgia';x.fillText('Agenda aberta',540,230);x.font='44px sans-serif';x.fillText(cfg().nome,540,310,980);
 l.forEach(([d,h],i)=>{const y=450+i*175;x.fillStyle='#f0cdb9';x.font='bold 46px sans-serif';x.fillText(diaTxt(d),540,y);x.fillStyle='#fff';x.font='46px sans-serif';x.fillText(h.join('   '),540,y+68,1000)});
@@ -274,7 +284,7 @@ $('fc').onsubmit=e=>{e.preventDefault();const h=iso(new Date()),st=$('st').value
 const appts=db.appts.map(a=>a===alvo?{...a,status:st,dia:a.data<h?a.data:h,feito:ok?$('feito').value:a.serv,estilo:ok?$('est').value:'',valor:ok?$('val').value:'',nota:$('nota').value}:a),n=+$('ret').value;
 if(n){const d=new Date();d.setDate(d.getDate()+n);appts.push({id:'a'+Date.now(),cid:alvo.cid,data:iso(d),hora:$('rh').value||'09:00',serv:n<30?`Manutenção ${n} dias`:'Nova Aplicação'})}
 if(persist({...db,appts})){$('dc').close();render()}};
-document.querySelector('nav').onclick=e=>{const t=e.target.dataset.t;if(!t)return;stop();['an','cl','ag'].forEach(i=>$(i).hidden=i!==t);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b===e.target));render()};
+document.querySelector('nav').onclick=e=>{const t=e.target.dataset.t;if(!t)return;stop();['an','cl','ag'].forEach(i=>$(i).hidden=i!==t);if(t==='ag')sincronizar().catch(()=>{});document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b===e.target));render()};
 
 $('out').onclick=()=>download(new Blob([JSON.stringify(db)],{type:'application/json'}),`backup-lash-${iso(new Date())}.json`);
 $('in').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(![d.clients,d.sessions,d.appts].every(Array.isArray))throw 0;
