@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lash Mapping Studio</title>
+<style>
+:root{--bg:#1b1a1d;--card:#252327;--ln:#423d43;--tx:#f4eeeb;--mt:#b9aeb1;--ro:#e0ac9d;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,sans-serif}
+header,main{max-width:980px;margin:auto;padding:12px}header{display:flex;justify-content:space-between;align-items:center}
+h1{font:italic 400 1.6rem Georgia,serif;color:var(--ro);margin:0}h2{font:400 1.2rem Georgia,serif}
+nav{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;justify-content:center;border-bottom:1px solid var(--ln)}
+nav button{flex:1;max-width:200px;border:0;border-radius:0;background:none}nav .on{color:var(--ro);border-bottom:2px solid var(--ro)}
+button,input,select,textarea,.btn{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--ln);border-radius:8px;padding:10px}
+button,.btn{cursor:pointer;display:inline-block;text-decoration:none;text-align:center}.p{background:var(--ro);color:#24191a;font-weight:600}
+input,select,textarea{width:100%}label{display:block;color:var(--mt);font-size:.85rem;margin-top:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.row>*{flex:1}
+.card{background:var(--card);border-radius:12px;padding:12px;margin:10px 0}
+canvas,video{width:100%;border-radius:12px;display:block}
+.z{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.z input{padding:8px 0;text-align:center}
+.chk label{color:var(--tx)}.chk input{width:auto}.hoje{border-left:4px solid var(--ro)}.atr{border-left:4px solid #e66}
+dialog{background:var(--bg);color:var(--tx);border:1px solid var(--ro);border-radius:12px;width:min(94vw,480px)}
+img.th{width:100%;max-width:240px;border-radius:8px;display:block}[hidden]{display:none!important}
+@media(min-width:760px){.cols{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}}
+</style></head><body>
+<header><h1>Lash Mapping Studio</h1><button id="cfg">Backup</button></header>
+<nav><button data-t="an" class="on">Análise IA</button><button data-t="cl">Clientes</button><button data-t="ag">Agenda</button></nav>
+<main>
+<section id="an">
+<div class="row"><button id="cam" class="p">Abrir câmera</button><label class="btn" style="margin:0;color:var(--tx);font-size:1rem">Enviar foto<input id="file" type="file" accept="image/*" hidden></label></div>
+<div id="camBox" hidden><video id="vid" playsinline muted></video><div class="row"><button id="flip">Virar câmera</button><button id="shot" class="p">Tirar foto</button></div></div>
+<p id="msg" role="status">Use uma foto de frente, com boa luz, olhos abertos olhando para a lente.</p>
+<div id="res" class="cols" hidden>
+<div><canvas id="cv"></canvas><div class="row chk"><label><input type="checkbox" id="tM"> 468 pontos</label><label><input type="checkbox" id="tS" checked> Simetria</label><label><input type="checkbox" id="tZ" checked> Mapping</label></div></div>
+<div><div class="card" id="an_txt"></div>
+<label>Mapping<select id="map"></select></label>
+<div class="row"><label>Curvatura<select id="curv"><option>C</option><option>CC</option><option>D</option><option>B</option><option>L</option><option>M</option></select></label><label>Espessura<select id="esp"><option>0.05</option><option selected>0.07</option><option>0.10</option><option>0.12</option><option>0.15</option></select></label></div>
+<label>Milímetros por zona (canto interno → externo)</label><div class="z" id="mm"></div>
+<div class="row"><button id="exp">Exportar card PNG</button><button id="save" class="p">Salvar na ficha da cliente</button></div></div></div>
+</section>
+<section id="cl" hidden><input id="q" placeholder="Buscar por nome ou WhatsApp"><div id="lista"></div></section>
+<section id="ag" hidden><div id="agenda"></div></section>
+</main>
+
+<dialog id="dlg"><form id="f" method="dialog">
+<h2>Salvar atendimento</h2>
+<label>Cliente<select id="cid"></select></label>
+<div id="novo"><label>Nome<input id="nome"></label><label>WhatsApp com DDD<input id="zap" inputmode="tel"></label><label>Nascimento (opcional)<input id="nasc" type="date"></label></div>
+<label>Alergias, sensibilidade e observações da cliente<textarea id="obsC"></textarea></label>
+<label>Data do atendimento<input id="data" type="date" required></label><label>Cola / adesivo<input id="cola"></label><label>Observações da sessão<textarea id="obs"></textarea></label>
+<h2>Próximo retorno</h2>
+<label>Prazo<select id="prazo"><option value="15">15 dias</option><option value="21" selected>21 dias</option><option value="30">30 dias</option><option value="">Data personalizada</option><option value="0">Não agendar</option></select></label>
+<label>Data<input id="rData" type="date"></label><label>Horário<input id="rHora" type="time" value="09:00"></label>
+<label>Serviço<select id="serv"><option>Manutenção 15 dias</option><option selected>Manutenção 21 dias</option><option>Nova Aplicação</option><option>Remoção</option></select></label>
+<div class="row"><button type="button" id="cancel">Cancelar</button><button class="p">Salvar</button></div></form></dialog>
+
+<dialog id="bk"><h2>Backup</h2><p>Os dados ficam só neste navegador. Exporte com frequência e guarde o arquivo em local seguro.</p><div class="row"><button id="out" class="p">Exportar JSON</button></div><label>Importar backup (substitui os dados atuais)<input id="in" type="file" accept=".json"></label><div class="row"><button id="fechar">Fechar</button></div></dialog>
+
+<script type="module">
+const $=i=>document.getElementById(i),cv=$('cv'),cx=cv.getContext('2d');
+const V='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+let lm,img,pts,stream,face='user',met,db={clients:[],sessions:[],appts:[]};
+try{db=JSON.parse(localStorage.lash_db)||db}catch(e){}
+const persist=d=>{try{localStorage.lash_db=JSON.stringify(d);db=d;return true}catch(e){alert('Armazenamento cheio. Exporte um backup e exclua fichas antigas.');return false}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10),br=s=>s.split('-').reverse().join('/');
+const say=t=>$('msg').textContent=t;
+
+const MAPS={Natural:[[8,9,10,11,12,11,10],'Proporções equilibradas: realça sem mudar o desenho do olho.'],
+Gatinho:[[8,9,10,11,12,13,12],'Alonga o canto externo e afasta visualmente os olhos.'],
+Boneca:[[8,10,11,13,11,10,9],'Mais comprimento no centro para abrir o olhar.'],
+Esquilo:[[8,9,10,12,13,11,9],'Pico antes do canto externo: levanta sem pesar a ponta.'],
+'Kim K / Delineado':[[9,12,10,13,11,13,10],'Pontas alternadas criam textura e efeito delineado.']};
+for(const n in MAPS)$('map').add(new Option(n));
+const setMap=n=>$('mm').innerHTML=MAPS[n][0].map((v,i)=>`<input type="number" min="6" max="18" value="${v}" aria-label="Zona ${i+1}">`).join('');
+const mms=()=>[...$('mm').children].map(e=>+e.value);
+
+async function load(){if(lm)return;say('Carregando a IA...');
+const {FaceLandmarker,FilesetResolver}=await import(V+'/vision_bundle.mjs');
+lm=await FaceLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(V+'/wasm'),{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'},runningMode:'IMAGE',numFaces:1,outputFaceBlendshapes:false})}
+
+async function analyze(src,w,h){const k=Math.min(1,1080/Math.max(w,h));const c=document.createElement('canvas');c.width=w*k;c.height=h*k;c.getContext('2d').drawImage(src,0,0,c.width,c.height);
+$('res').hidden=true;pts=null;
+try{await load();say('Analisando...');const r=lm.detect(c);
+if(!r.faceLandmarks.length)return say('Nenhum rosto detectado. Tire a foto de frente, mais perto e com boa luz.');
+img=c;pts=r.faceLandmarks[0].map(p=>({x:p.x*c.width,y:p.y*c.height}));measure();$('res').hidden=false;draw();say('Análise pronta. Confira as sugestões antes de aplicar.')}
+catch(e){say('Não foi possível carregar a IA. Verifique a internet e tente de novo.')}}
+
+function measure(){const a=Math.atan2(pts[362].y-pts[133].y,pts[362].x-pts[133].x);
+const r=i=>({x:pts[i].x*Math.cos(a)+pts[i].y*Math.sin(a),y:pts[i].y*Math.cos(a)-pts[i].x*Math.sin(a)});
+const d=(i,j)=>Math.hypot(pts[i].x-pts[j].x,pts[i].y-pts[j].y);
+const eye=(o,i,t,b)=>({w:d(o,i),h:d(t,b),t:Math.atan2(r(i).y-r(o).y,Math.abs(r(o).x-r(i).x))*180/Math.PI});
+const D=eye(33,133,159,145),E=eye(263,362,386,374),av=k=>(D[k]+E[k])/2,dif=k=>Math.abs(D[k]-E[k])/av(k)*100;
+const t=av('t'),ab=av('h')/av('w'),sp=d(133,362)/av('w'),ip=d(468,473)/d(234,454)*100;
+const inc=t<2?'Caído':t>7?'Puxado / ascendente':'Amendoado',abr=ab<.27?'Pequeno':ab>.37?'Grande / arredondado':'Médio',dist=sp<1.05?'Juntos':sp>1.35?'Afastados':'Proporcionais';
+const s=t<2?'Esquilo':sp<1.05?'Gatinho':sp>1.35||ab<.27?'Boneca':ab>.37?'Gatinho':t>7?'Boneca':'Natural';
+met={inc,abr,dist,s};
+$('an_txt').innerHTML=`<b>Sugestão: ${s}</b><br>${MAPS[s][1]}<br><br>Inclinação: ${inc} (D ${D.t.toFixed(1)}°, E ${E.t.toFixed(1)}°)<br>Abertura: ${abr} (${ab.toFixed(2)})<br>Distância: ${dist} (interpupilar ${ip.toFixed(0)}% da largura do rosto)<br>Assimetria: largura ${dif('w').toFixed(1)}%, abertura ${dif('h').toFixed(1)}%, inclinação ${Math.abs(D.t-E.t).toFixed(1)}°`;
+$('map').value=s;setMap(s)}
+
+function line(a,b,c,w){cx.strokeStyle=c;cx.lineWidth=w;cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y);cx.stroke()}
+function draw(){if(!pts)return;cv.width=img.width;cv.height=img.height;cx.drawImage(img,0,0);const u=img.width/600;
+if($('tM').checked){cx.fillStyle='#9ff';pts.slice(0,468).forEach(p=>cx.fillRect(p.x,p.y,1.6*u,1.6*u))}
+if($('tS').checked){const ext=(i,j)=>{const a=pts[i],b=pts[j],x=(b.x-a.x)*.2,y=(b.y-a.y)*.2;line({x:a.x-x,y:a.y-y},{x:b.x+x,y:b.y+y},'#fff9',u)};
+ext(10,152);ext(33,263);ext(133,362);[[33,133],[263,362]].forEach(([o,i])=>line(pts[o],pts[i],'#ffd27f',u))}
+if($('tZ').checked){const v=mms(),up={x:pts[10].x-pts[152].x,y:pts[10].y-pts[152].y},n=Math.hypot(up.x,up.y);up.x/=n;up.y/=n;
+[[133,173,157,158,159,160,161,246,33],[362,398,384,385,386,387,388,466,263]].forEach(ids=>{const L=ids.map(i=>pts[i]),ew=Math.hypot(L[8].x-L[0].x,L[8].y-L[0].y),sg=Math.sign(L[8].x-L[0].x);
+const at=f=>{const q=f*8,i=Math.min(7,q|0),r=q-i;return{x:L[i].x+(L[i+1].x-L[i].x)*r,y:L[i].y+(L[i+1].y-L[i].y)*r}};
+for(let z=0;z<=7;z++){const p=at(z/7);line(p,{x:p.x+up.x*ew*.25,y:p.y+up.y*ew*.25},'#e0ac9d88',u)}
+v.forEach((m,z)=>{const p=at((z+.5)/7),l=ew*m*.033,s=sg*(z-2)*.12,e={x:p.x+(up.x+s)*l,y:p.y+up.y*l};line(p,e,'#ffc2b0',2*u);
+cx.font=`bold ${Math.max(10,ew*.11)}px sans-serif`;cx.textAlign='center';cx.fillStyle='#fff';cx.strokeStyle='#000';cx.lineWidth=3*u;const y=e.y-4*u-(z%2)*ew*.13;cx.strokeText(m,e.x,y);cx.fillText(m,e.x,y)})})}}
+['tM','tS','tZ'].forEach(i=>$(i).onchange=draw);$('mm').oninput=draw;
+$('map').onchange=e=>{setMap(e.target.value);draw()};
+
+const stop=()=>{stream?.getTracks().forEach(t=>t.stop());$('camBox').hidden=true};
+async function camera(){stop();try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:face,width:{ideal:1280}}});$('vid').srcObject=stream;$('camBox').hidden=false;await $('vid').play()}
+catch(e){say(e.name==='NotAllowedError'?'Câmera bloqueada. Libere a permissão nas configurações do navegador ou envie uma foto.':'Câmera indisponível. Abra pelo link HTTPS ou envie uma foto.')}}
+$('cam').onclick=camera;$('flip').onclick=()=>{face=face==='user'?'environment':'user';camera()};
+$('shot').onclick=()=>{const v=$('vid');if(!v.videoWidth)return;const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);stop();analyze(c,c.width,c.height)};
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;stop();const i=new Image(),url=URL.createObjectURL(f);i.onload=()=>{analyze(i,i.width,i.height);URL.revokeObjectURL(url)};i.onerror=()=>say('Não consegui abrir essa imagem. Use JPG ou PNG.');i.src=url;e.target.value=''};
+
+function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),999)}
+$('exp').onclick=()=>{draw();const c=document.createElement('canvas'),x=c.getContext('2d'),w=cv.width,u=w/600;c.width=w;c.height=cv.height+150*u;
+x.fillStyle='#1b1a1d';x.fillRect(0,0,w,c.height);x.drawImage(cv,0,0);x.fillStyle='#e0ac9d';x.font=`italic ${30*u}px Georgia`;x.fillText('Mapping '+$('map').value,20*u,cv.height+42*u);
+x.fillStyle='#fff';x.font=`${21*u}px sans-serif`;[`Curvatura ${$('curv').value}, espessura ${$('esp').value}`,'Interno → externo (mm):',mms().join('  |  ')].forEach((t,i)=>x.fillText(t,20*u,cv.height+(75+i*30)*u));
+c.toBlob(b=>download(b,'lash-mapping.png'))};
+
+$('save').onclick=()=>{$('f').reset();$('cid').innerHTML='<option value="">Nova cliente</option>'+db.clients.map(c=>`<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join('');$('novo').hidden=false;$('data').value=iso(new Date());prazo();$('dlg').showModal()};
+$('cid').onchange=e=>{const c=db.clients.find(c=>c.id===e.target.value);$('novo').hidden=!!c;$('obsC').value=c?.obs||''};
+function prazo(){const p=$('prazo').value;if(+p){const d=new Date($('data').value+'T12:00');d.setDate(d.getDate()+ +p);$('rData').value=iso(d);if(p<30)$('serv').value=`Manutenção ${p} dias`}if(p==='0')$('rData').value=''}
+$('prazo').onchange=$('data').onchange=prazo;$('rData').oninput=()=>$('prazo').value='';$('cancel').onclick=()=>$('dlg').close();
+$('f').onsubmit=e=>{e.preventDefault();const n=structuredClone(db);let c=n.clients.find(c=>c.id===$('cid').value);
+if(!c){const nome=$('nome').value.trim(),zap=$('zap').value.replace(/\D/g,'');if(!nome||zap.length<10)return alert('Informe o nome e o WhatsApp com DDD.');c={id:'c'+Date.now(),nome,zap,nasc:$('nasc').value};n.clients.push(c)}
+if($('prazo').value!=='0'&&(!$('rData').value||!$('rHora').value))return alert('Informe data e horário do retorno.');
+c.obs=$('obsC').value;const k=Math.min(1,400/cv.width),t=document.createElement('canvas');t.width=cv.width*k;t.height=cv.height*k;t.getContext('2d').drawImage(cv,0,0,t.width,t.height);
+n.sessions.push({cid:c.id,data:$('data').value,map:$('map').value,curv:$('curv').value,esp:$('esp').value,mm:mms(),cola:$('cola').value,obs:$('obs').value,foto:t.toDataURL('image/jpeg',.6)});
+if($('prazo').value!=='0')n.appts.push({id:'a'+Date.now(),cid:c.id,data:$('rData').value,hora:$('rHora').value,serv:$('serv').value});
+if(persist(n)){$('dlg').close();render();say('Ficha salva.')}};
+
+function apptHTML(a){const c=db.clients.find(c=>c.id===a.cid);if(!c)return'';const hoje=iso(new Date()),z=c.zap.length>11&&c.zap.startsWith('55')?c.zap:'55'+c.zap;
+const m=`Olá, ${c.nome}! Passando para confirmar seu horário: ${a.serv}, dia ${br(a.data)} às ${a.hora}. Posso confirmar?`;
+return `<div class="card ${a.data<hoje?'atr':a.data===hoje?'hoje':''}"><b>${esc(c.nome)}</b> ${a.data<hoje?'(atrasado)':a.data===hoje?'(hoje)':''}<br>${esc(br(a.data))} às ${esc(a.hora)}, ${esc(a.serv)}<div class="row"><a class="btn p" target="_blank" rel="noopener" href="https://wa.me/${esc(z.replace(/\D/g,''))}?text=${encodeURIComponent(m)}">Confirmar no WhatsApp</a><button data-ok="${esc(a.id)}">Concluir</button></div></div>`}
+function render(){const ap=[...db.appts].sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora));
+$('agenda').innerHTML=ap.map(apptHTML).join('')||'<p>Nenhum retorno marcado. Salve um atendimento para agendar.</p>';
+const q=$('q').value.toLowerCase(),open=[...document.querySelectorAll('details[open]')].map(e=>e.id);
+$('lista').innerHTML=db.clients.filter(c=>(c.nome+c.zap).toLowerCase().includes(q)).map(c=>`<details class="card" id="${esc(c.id)}" ${open.includes(c.id)?'open':''}><summary><b>${esc(c.nome)}</b> ${esc(c.zap)}</summary><p>${c.nasc?'Nascimento: '+esc(br(c.nasc))+'<br>':''}${esc(c.obs)}</p>${ap.filter(a=>a.cid===c.id).map(apptHTML).join('')}${db.sessions.filter(s=>s.cid===c.id).reverse().map(s=>`<div class="card"><img class="th" src="${esc(s.foto)}" alt="Foto do atendimento"><b>${esc(br(s.data))}: ${esc(s.map)}</b><br>Curvatura ${esc(s.curv)}, ${esc(s.esp)}<br>${esc(s.mm.join(' / '))} mm<br>Cola: ${esc(s.cola)}<br>${esc(s.obs)}</div>`).join('')}<button data-del="${esc(c.id)}">Excluir cliente</button></details>`).join('')||'<p>Nenhuma cliente encontrada.</p>'}
+$('q').oninput=render;
+document.querySelector('main').addEventListener('click',e=>{const {ok,del}=e.target.dataset;
+if(ok&&confirm('Marcar como concluído?'))persist({...db,appts:db.appts.filter(a=>a.id!==ok)});
+else if(del&&confirm('Excluir a cliente e todo o histórico?'))persist({clients:db.clients.filter(c=>c.id!==del),sessions:db.sessions.filter(s=>s.cid!==del),appts:db.appts.filter(a=>a.cid!==del)});else return;render()});
+document.querySelector('nav').onclick=e=>{const t=e.target.dataset.t;if(!t)return;stop();['an','cl','ag'].forEach(i=>$(i).hidden=i!==t);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b===e.target));render()};
+$('cfg').onclick=()=>$('bk').showModal();$('fechar').onclick=()=>$('bk').close();
+$('out').onclick=()=>download(new Blob([JSON.stringify(db)],{type:'application/json'}),`backup-lash-${iso(new Date())}.json`);
+$('in').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(![d.clients,d.sessions,d.appts].every(Array.isArray))throw 0;
+if(confirm('Substituir todos os dados atuais?')&&persist(d)){render();alert('Backup importado.')}}catch(x){alert('Arquivo de backup inválido.')}e.target.value=''};
+render();
+</script></body></html>
