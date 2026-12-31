@@ -27,7 +27,7 @@ button,.btn{min-height:46px}nav{background:#1b171a}.fr{position:relative}
 @media print{body{background:#fff;color:#000}header,nav,main,dialog{display:none!important}#print{display:block;padding:10px}#print img{max-width:70%}#print section{break-inside:avoid;border-top:1px solid #999}}
 .fr:after,.fr i{display:none}#gv{position:absolute;inset:0;height:100%;pointer-events:none}
 </style></head><body>
-<header><h1>Lash Mapping Studio</h1><small>v8</small></header>
+<header><h1>Lash Mapping Studio</h1><small>v9</small></header>
 <nav><button data-t="an" class="on">Análise IA</button><button data-t="cl">Clientes</button><button data-t="ag">Agenda</button></nav>
 <main>
 <section id="an">
@@ -41,6 +41,7 @@ button,.btn{min-height:46px}nav{background:#1b171a}.fr{position:relative}
 <div class="row"><label>Curvatura<select id="curv"><option>C</option><option>CC</option><option>D</option><option>B</option><option>L</option><option>M</option></select></label><label>Espessura<select id="esp"><option>0.05</option><option selected>0.07</option><option>0.10</option><option>0.12</option><option>0.15</option></select></label></div>
 <label>Técnica<select id="tec"><option>Fio a fio</option><option selected>Volume brasileiro</option><option>Híbrido</option><option>Volume russo</option><option>Mega volume</option></select></label>
 <label>Milímetros por zona (canto interno → externo)</label><div class="z" id="mm"></div>
+<label>Comprimento do fio natural em mm (opcional)<input id="nat" type="number" min="4" max="14" inputmode="decimal"></label><div class="card" id="sug"></div>
 <button id="apl" class="p" style="width:100%;margin-top:12px">Aplicar: ver passo a passo</button><div class="card" id="passos" hidden></div>
 <div class="row"><button id="exp">Exportar card PNG</button><button id="save" class="p">Salvar na ficha da cliente</button></div></div></div>
 </section>
@@ -128,7 +129,7 @@ const D=eye(33,133,159,145),E=eye(263,362,386,374),av=k=>(D[k]+E[k])/2,dif=k=>Ma
 const t=av('t'),ab=av('h')/av('w'),sp=d(133,362)/av('w'),ip=d(468,473)/d(234,454)*100;
 const inc=t<2?'Caído':t>7?'Puxado / ascendente':'Amendoado',abr=ab<.27?'Pequeno':ab>.37?'Grande / arredondado':'Médio',dist=sp<1.05?'Juntos':sp>1.35?'Afastados':'Proporcionais';
 const s=t<2?'Esquilo':sp<1.05?'Gatinho':sp>1.35?'Boneca':ab<.27?'Aberto':ab>.37?'Gatinho':t>7?'Fox':'Natural';
-met={inc,abr,dist,s};$('curv').value=t<2?'L':ab<.27?'CC':s==='Fox'?'M':'C';$('passos').hidden=true;
+met={inc,abr,dist,s,oa:[D.h/D.w,E.h/E.w],tl:[D.t,E.t]};antes=null;$('nat').value='';$('curv').value=t<2?'L':ab<.27?'CC':s==='Fox'?'M':'C';$('passos').hidden=true;
 $('an_txt').innerHTML=`<b>Sugestão: ${s}</b><br>${MAPS[s][1]}<br><br>Inclinação: ${inc} (D ${D.t.toFixed(1)}°, E ${E.t.toFixed(1)}°)<br>Abertura: ${abr} (${ab.toFixed(2)})<br>Distância: ${dist} (interpupilar ${ip.toFixed(0)}% da largura do rosto)<br>Assimetria: largura ${dif('w').toFixed(1)}%, abertura ${dif('h').toFixed(1)}%, inclinação ${Math.abs(D.t-E.t).toFixed(1)}°`;
 $('map').value=s;setMap(s)}
 
@@ -146,7 +147,20 @@ v.forEach((m,z)=>{const q=(z+.5)/7*8,i=q|0,t=q-i,p={x:P[i].x+(P[i+1].x-P[i].x)*t
 line2(x,p,end,'#ffc2b0',5);line2(x,end,{x:tx,y:68},'#fff8',1.5);x.fillStyle='#fff';x.font='bold 40px sans-serif';x.textAlign='center';x.fillText(m,tx,55)});
 x.font='22px sans-serif';x.textAlign='left';x.fillStyle='#fff';x.strokeStyle='#000';x.lineWidth=4;const n=e?'Olho esquerdo (mm)':'Olho direito (mm)';x.strokeText(n,14,405);x.fillText(n,14,405)})}
 function line2(x,a,b,c,w){x.strokeStyle=c;x.lineWidth=w;x.beginPath();x.moveTo(a.x,a.y);x.lineTo(b.x,b.y);x.stroke()}
-function draw(){if(!pts)return;zoom();cv.width=img.width;cv.height=img.height;cx.drawImage(img,0,0);const u=img.width/600;
+let antes=null;
+function sugerir(){const v=mms(),nat=+$('nat').value,lim=nat?nat+3:12,sobra=Math.max(...v)-lim,novo=v.map(x=>Math.max(6,Math.round(x-Math.max(0,sobra)))),dicas=[];
+const lado=i=>i?'esquerdo':'direito',[a,b]=met.oa,[c,d]=met.tl;
+if(Math.abs(a-b)/((a+b)/2)>.1)dicas.push(`Olho ${lado(a<b?0:1)} parece menos aberto: avalie +1 mm na zona 4, só nele.`);
+if(Math.abs(c-d)>3)dicas.push(`Canto externo do olho ${lado(c<d?0:1)} parece mais baixo: avalie +1 mm na zona 5 e -1 mm na zona 7, só nele.`);
+let h='';
+if(sobra>0)h=`<b>Fios compridos</b><br>${nat?`Para fio natural de ${nat} mm, o limite sugerido é ${lim} mm.`:`Há fios acima de ${lim} mm. Confira o fio natural.`}<br>Sugestão (zonas 1 a 7): <b>${novo.join(', ')}</b><div class="row"><button type="button" id="usar" class="p">Usar sugestão</button></div>`;
+if(dicas.length)h+=`<p><b>Diferença entre os olhos</b><br>${dicas.join('<br>')}<br>Confira pessoalmente antes de mudar.</p>`;
+if(antes)h+='<div class="row"><button type="button" id="voltar">Voltar às minhas medidas</button></div>';
+$('sug').innerHTML=h||'Medidas sem alerta. Confira o fio natural antes de aplicar.';
+const por=x=>{[...$('mm').children].forEach((e,i)=>e.value=x[i]);draw();atual()};
+if($('usar'))$('usar').onclick=()=>{antes=v;por(novo)};
+if($('voltar'))$('voltar').onclick=()=>{const x=antes;antes=null;por(x)}}
+function draw(){if(!pts)return;zoom();sugerir();cv.width=img.width;cv.height=img.height;cx.drawImage(img,0,0);const u=img.width/600;
 if($('tM').checked){pts.forEach((p,i)=>(cx.fillStyle=i<468?'#9ff':'#ff4fa0',cx.fillRect(p.x,p.y,(i<468?1.6:3)*u,(i<468?1.6:3)*u)))}
 if($('tS').checked){const ext=(i,j)=>{const a=pts[i],b=pts[j],x=(b.x-a.x)*.2,y=(b.y-a.y)*.2;line({x:a.x-x,y:a.y-y},{x:b.x+x,y:b.y+y},'#fff9',u)};
 {const p=pts[133],q=pts[362],m={x:(p.x+q.x)/2,y:(p.y+q.y)/2},l=Math.hypot(q.x-p.x,q.y-p.y),dx=-(q.y-p.y)/l,dy=(q.x-p.x)/l,em=i=>{const k=((pts[i].x-m.x)*dx+(pts[i].y-m.y)*dy)*1.1;return{x:m.x+dx*k,y:m.y+dy*k}};line(em(10),em(152),'#fff9',u)}ext(33,263);ext(133,362);[[33,133],[263,362]].forEach(([o,i])=>line(pts[o],pts[i],'#ffd27f',u))}
@@ -169,8 +183,8 @@ $('passos').innerHTML=`<b>${esc($('map').value)}, ${esc($('tec').value)}</b><ol>
 const atual=()=>{if(!$('passos').hidden)passos()};
 $('apl').onclick=()=>{passos();$('passos').hidden=false;$('passos').scrollIntoView({behavior:'smooth'})};
 ['curv','esp','tec'].forEach(i=>$(i).onchange=atual);
-['tM','tS','tZ'].forEach(i=>$(i).onchange=draw);$('mm').oninput=()=>{draw();atual()};
-$('map').onchange=e=>{setMap(e.target.value);draw();atual()};
+['tM','tS','tZ'].forEach(i=>$(i).onchange=draw);$('mm').oninput=()=>{antes=null;draw();atual()};$('nat').oninput=draw;
+$('map').onchange=e=>{antes=null;setMap(e.target.value);draw();atual()};
 
 const stop=()=>{cancelAnimationFrame(raf);stream?.getTracks().forEach(t=>t.stop());$('camBox').hidden=true};
 async function camera(){stop();try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:face,width:{ideal:1280}}});$('vid').srcObject=stream;$('camBox').hidden=false;await $('vid').play();guia()}
