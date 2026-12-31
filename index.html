@@ -27,7 +27,7 @@ button,.btn{min-height:46px}nav{background:#1b171a}.fr{position:relative}
 @media print{body{background:#fff;color:#000}header,nav,main,dialog{display:none!important}#print{display:block;padding:10px}#print img{max-width:70%}#print section{break-inside:avoid;border-top:1px solid #999}}
 .fr:after,.fr i{display:none}#gv{position:absolute;inset:0;height:100%;pointer-events:none}
 </style></head><body>
-<header><h1>Lash Mapping Studio</h1><small>v5</small></header>
+<header><h1>Lash Mapping Studio</h1><small>v6</small></header>
 <nav><button data-t="an" class="on">Análise IA</button><button data-t="cl">Clientes</button><button data-t="ag">Agenda</button></nav>
 <main>
 <section id="an">
@@ -133,7 +133,7 @@ function line(a,b,c,w){cx.strokeStyle=c;cx.lineWidth=w;cx.beginPath();cx.moveTo(
 function draw(){if(!pts)return;cv.width=img.width;cv.height=img.height;cx.drawImage(img,0,0);const u=img.width/600;
 if($('tM').checked){pts.forEach((p,i)=>(cx.fillStyle=i<468?'#9ff':'#ff4fa0',cx.fillRect(p.x,p.y,(i<468?1.6:3)*u,(i<468?1.6:3)*u)))}
 if($('tS').checked){const ext=(i,j)=>{const a=pts[i],b=pts[j],x=(b.x-a.x)*.2,y=(b.y-a.y)*.2;line({x:a.x-x,y:a.y-y},{x:b.x+x,y:b.y+y},'#fff9',u)};
-ext(10,152);ext(33,263);ext(133,362);[[33,133],[263,362]].forEach(([o,i])=>line(pts[o],pts[i],'#ffd27f',u))}
+{const p=pts[133],q=pts[362],m={x:(p.x+q.x)/2,y:(p.y+q.y)/2},l=Math.hypot(q.x-p.x,q.y-p.y),dx=-(q.y-p.y)/l,dy=(q.x-p.x)/l,em=i=>{const k=((pts[i].x-m.x)*dx+(pts[i].y-m.y)*dy)*1.1;return{x:m.x+dx*k,y:m.y+dy*k}};line(em(10),em(152),'#fff9',u)}ext(33,263);ext(133,362);[[33,133],[263,362]].forEach(([o,i])=>line(pts[o],pts[i],'#ffd27f',u))}
 if($('tZ').checked){contorno(cx,pts,'#f0cdb9',1.5*u);const v=mms(),up={x:pts[10].x-pts[152].x,y:pts[10].y-pts[152].y},n=Math.hypot(up.x,up.y);up.x/=n;up.y/=n;
 [[133,173,157,158,159,160,161,246,33],[362,398,384,385,386,387,388,466,263]].forEach(ids=>{const L=ids.map(i=>pts[i]),ew=Math.hypot(L[8].x-L[0].x,L[8].y-L[0].y),sg=Math.sign(L[8].x-L[0].x);
 const at=f=>{const q=f*8,i=Math.min(7,q|0),r=q-i;return{x:L[i].x+(L[i+1].x-L[i].x)*r,y:L[i].y+(L[i+1].y-L[i].y)*r}};
