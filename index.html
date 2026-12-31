@@ -97,7 +97,7 @@ const f=lv.detectForVideo(v,performance.now()).faceLandmarks[0],m=Math.min(W,H);
 if(f){const p=i=>({x:f[i].x*W,y:f[i].y*H}),len=(a,b)=>Math.hypot(p(a).x-p(b).x,p(a).y-p(b).y);
 const L=p(234),R=p(454),T=p(10),B=p(152),fw=len(234,454),ang=Math.atan2(p(263).y-p(33).y,p(263).x-p(33).x);
 n={x:(T.x+B.x)/2,y:(T.y+B.y)/2,a:fw*.56,b:len(10,152)*.57,g:ang};
-t=fw<m*.4?'Aproxime o rosto':fw>m*.85?'Afaste um pouco':Math.hypot(n.x-W/2,n.y-H/2)>m*.15?'Centralize o rosto':Math.abs(ang)>.12?'Endireite a cabeça':Math.abs(p(1).x-(L.x+R.x)/2)>fw*.08?'Olhe de frente':(len(159,145)/len(33,133)+len(386,374)/len(263,362))/2<.18?'Abra os olhos':'';
+t=fw<m*.4?'Aproxime o rosto':fw>m*.85?'Afaste um pouco':Math.hypot(n.x-W/2,n.y-H/2)>m*.15?'Centralize o rosto':Math.abs(ang)>.035?'Endireite a cabeça':Math.abs(p(1).x-(L.x+R.x)/2)>fw*.08?'Olhe de frente':(len(159,145)/len(33,133)+len(386,374)/len(263,362))/2<.18?'Abra os olhos':'';
 if(!t){t='Perfeito! Pode tirar a foto';cor='#5fd98a'}}
 x.clearRect(0,0,W,H);
 if(f){sm=f.map((q,i)=>{const a={x:q.x*W,y:q.y*H},o=sm?.[i]||a;return{x:o.x+(a.x-o.x)*.6,y:o.y+(a.y-o.y)*.6}});x.setLineDash([]);contorno(x,sm,cor,W/180)}
@@ -106,7 +106,9 @@ if(d.textContent!==t)d.textContent=t;d.style.color=cor};tick()}
 
 async function analyze(src,w,h){const k=Math.min(1,1080/Math.max(w,h));const c=document.createElement('canvas');c.width=w*k;c.height=h*k;c.getContext('2d').drawImage(src,0,0,c.width,c.height);
 $('res').hidden=true;pts=null;
-try{await load();say('Analisando...');const r=lm.detect(c);
+try{await load();say('Analisando...');let r=lm.detect(c);
+const f=r.faceLandmarks[0];if(f){const g=Math.atan2((f[263].y-f[33].y)*c.height,(f[263].x-f[33].x)*c.width);
+if(Math.abs(g)>.008){const o=document.createElement('canvas');o.width=c.width;o.height=c.height;o.getContext('2d').drawImage(c,0,0);const x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);x.translate(c.width/2,c.height/2);x.rotate(-g);x.drawImage(o,-c.width/2,-c.height/2);r=lm.detect(c)}}
 if(!r.faceLandmarks.length)return say('Nenhum rosto detectado. Tire a foto de frente, mais perto e com boa luz.');
 img=c;pts=r.faceLandmarks[0].map(p=>({x:p.x*c.width,y:p.y*c.height}));measure();$('res').hidden=false;draw();say('Análise pronta. Confira as sugestões antes de aplicar.')}
 catch(e){say('Não foi possível carregar a IA. Verifique a internet e tente de novo.')}}
