@@ -25,13 +25,14 @@ button,.btn{min-height:46px}nav{background:#1b171a}.fr{position:relative}
 .fr i{position:absolute;left:15%;right:15%;top:42%;border-top:1px dashed #f0cdb9}
 #passos li{margin:8px 0}#print{display:none}
 @media print{body{background:#fff;color:#000}header,nav,main,dialog{display:none!important}#print{display:block;padding:10px}#print img{max-width:70%}#print section{break-inside:avoid;border-top:1px solid #999}}
+.fr:after,.fr i{display:none}#gv{position:absolute;inset:0;height:100%;pointer-events:none}
 </style></head><body>
 <header><h1>Lash Mapping Studio</h1></header>
 <nav><button data-t="an" class="on">Análise IA</button><button data-t="cl">Clientes</button><button data-t="ag">Agenda</button></nav>
 <main>
 <section id="an">
 <div class="row"><button id="cam" class="p">Abrir câmera</button><label class="btn" style="margin:0;color:var(--tx);font-size:1rem">Enviar foto<input id="file" type="file" accept="image/*" hidden></label></div>
-<div id="camBox" hidden><div class="fr"><video id="vid" playsinline muted></video><i></i></div><div class="row"><button id="flip">Virar câmera</button><button id="shot" class="p">Tirar foto</button></div></div>
+<div id="camBox" hidden><div class="fr"><video id="vid" playsinline muted></video><canvas id="gv"></canvas></div><p id="dica" role="status" style="text-align:center;font-weight:600"></p><div class="row"><button id="flip">Virar câmera</button><button id="shot" class="p">Tirar foto</button></div></div>
 <p id="msg" role="status">Guia da foto: rosto de frente, boa luz, olhos abertos olhando para a lente. Sem óculos e sem cabelo sobre os olhos.</p>
 <div id="res" class="cols" hidden>
 <div><canvas id="cv"></canvas><div class="row chk"><label><input type="checkbox" id="tM"> 478 pontos</label><label><input type="checkbox" id="tS" checked> Simetria</label><label><input type="checkbox" id="tZ" checked> Mapping</label></div></div>
@@ -81,9 +82,27 @@ const setMap=n=>{const v=[...MAPS[n][0]];if(met){const b=met.abr==='Pequeno'?-1:
 $('mm').innerHTML=v.map((x,i)=>`<input type="number" min="6" max="18" value="${x}" aria-label="Zona ${i+1}">`).join('')};
 const mms=()=>[...$('mm').children].map(e=>+e.value);
 
+let lv,raf,mk;
 async function load(){if(lm)return;say('Carregando a IA...');
-const {FaceLandmarker,FilesetResolver}=await import(V+'/vision_bundle.mjs');
-lm=await FaceLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(V+'/wasm'),{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'},runningMode:'IMAGE',numFaces:1,outputFaceBlendshapes:false})}
+const {FaceLandmarker,FilesetResolver}=await import(V+'/vision_bundle.mjs'),fs=await FilesetResolver.forVisionTasks(V+'/wasm');
+mk=mode=>FaceLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'},runningMode:mode,numFaces:1,outputFaceBlendshapes:false});
+lm=await mk('IMAGE')}
+
+async function guia(){const d=$('dica'),v=$('vid'),g=$('gv'),x=g.getContext('2d'),st=stream;d.textContent='Preparando o guia...';
+try{await load();lv=lv||await mk('VIDEO')}catch(e){d.textContent='Guia indisponível. Você ainda pode tirar a foto.';return}
+say('Posicione o rosto na câmera.');let last=-1,sm;cancelAnimationFrame(raf);
+const tick=()=>{if(st!==stream||$('camBox').hidden)return;raf=requestAnimationFrame(tick);const W=v.videoWidth,H=v.videoHeight;if(!W||v.currentTime===last)return;last=v.currentTime;
+if(g.width!==W||g.height!==H){g.width=W;g.height=H}
+const f=lv.detectForVideo(v,performance.now()).faceLandmarks[0],m=Math.min(W,H);let t='Procurando o rosto...',cor='#f0cdb9',n={x:W/2,y:H/2,a:m*.3,b:m*.42,g:0};
+if(f){const p=i=>({x:f[i].x*W,y:f[i].y*H}),len=(a,b)=>Math.hypot(p(a).x-p(b).x,p(a).y-p(b).y);
+const L=p(234),R=p(454),T=p(10),B=p(152),fw=len(234,454),ang=Math.atan2(p(263).y-p(33).y,p(263).x-p(33).x);
+n={x:(T.x+B.x)/2,y:(T.y+B.y)/2,a:fw*.56,b:len(10,152)*.57,g:ang};
+t=fw<m*.4?'Aproxime o rosto':fw>m*.85?'Afaste um pouco':Math.hypot(n.x-W/2,n.y-H/2)>m*.15?'Centralize o rosto':Math.abs(ang)>.12?'Endireite a cabeça':Math.abs(p(1).x-(L.x+R.x)/2)>fw*.08?'Olhe de frente':(len(159,145)/len(33,133)+len(386,374)/len(263,362))/2<.18?'Abra os olhos':'';
+if(!t){t='Perfeito! Pode tirar a foto';cor='#5fd98a'}}
+x.clearRect(0,0,W,H);
+if(f){sm=f.map((q,i)=>{const a={x:q.x*W,y:q.y*H},o=sm?.[i]||a;return{x:o.x+(a.x-o.x)*.6,y:o.y+(a.y-o.y)*.6}});x.setLineDash([]);contorno(x,sm,cor,W/180)}
+else{sm=null;x.strokeStyle=cor;x.lineWidth=W/120;x.setLineDash([W/30,W/50]);x.beginPath();x.ellipse(n.x,n.y,n.a,n.b,0,0,7);x.stroke()}
+if(d.textContent!==t)d.textContent=t;d.style.color=cor};tick()}
 
 async function analyze(src,w,h){const k=Math.min(1,1080/Math.max(w,h));const c=document.createElement('canvas');c.width=w*k;c.height=h*k;c.getContext('2d').drawImage(src,0,0,c.width,c.height);
 $('res').hidden=true;pts=null;
@@ -104,12 +123,16 @@ met={inc,abr,dist,s};$('curv').value=t<2?'L':ab<.27?'CC':s==='Fox'?'M':'C';$('pa
 $('an_txt').innerHTML=`<b>Sugestão: ${s}</b><br>${MAPS[s][1]}<br><br>Inclinação: ${inc} (D ${D.t.toFixed(1)}°, E ${E.t.toFixed(1)}°)<br>Abertura: ${abr} (${ab.toFixed(2)})<br>Distância: ${dist} (interpupilar ${ip.toFixed(0)}% da largura do rosto)<br>Assimetria: largura ${dif('w').toFixed(1)}%, abertura ${dif('h').toFixed(1)}%, inclinação ${Math.abs(D.t-E.t).toFixed(1)}°`;
 $('map').value=s;setMap(s)}
 
+const OVAL=[10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109],LIDS=[[33,246,161,160,159,158,157,173,133],[263,466,388,387,386,385,384,398,362]];
+function curva(x,P,fecha,cor,w){const n=P.length,at=i=>P[fecha?(i+n)%n:Math.max(0,Math.min(n-1,i))];x.strokeStyle=cor;x.lineWidth=w;x.beginPath();x.moveTo(P[0].x,P[0].y);
+for(let i=0;i<(fecha?n:n-1);i++){const a=at(i-1),b=at(i),c=at(i+1),d=at(i+2);x.bezierCurveTo(b.x+(c.x-a.x)/6,b.y+(c.y-a.y)/6,c.x-(d.x-b.x)/6,c.y-(d.y-b.y)/6,c.x,c.y)}x.stroke()}
+function contorno(x,f,cor,w){curva(x,OVAL.map(i=>f[i]),true,cor,w);LIDS.forEach(l=>curva(x,l.map(i=>f[i]),false,'#ff4fa0',w*.8))}
 function line(a,b,c,w){cx.strokeStyle=c;cx.lineWidth=w;cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y);cx.stroke()}
 function draw(){if(!pts)return;cv.width=img.width;cv.height=img.height;cx.drawImage(img,0,0);const u=img.width/600;
 if($('tM').checked){pts.forEach((p,i)=>(cx.fillStyle=i<468?'#9ff':'#ff4fa0',cx.fillRect(p.x,p.y,(i<468?1.6:3)*u,(i<468?1.6:3)*u)))}
 if($('tS').checked){const ext=(i,j)=>{const a=pts[i],b=pts[j],x=(b.x-a.x)*.2,y=(b.y-a.y)*.2;line({x:a.x-x,y:a.y-y},{x:b.x+x,y:b.y+y},'#fff9',u)};
 ext(10,152);ext(33,263);ext(133,362);[[33,133],[263,362]].forEach(([o,i])=>line(pts[o],pts[i],'#ffd27f',u))}
-if($('tZ').checked){const v=mms(),up={x:pts[10].x-pts[152].x,y:pts[10].y-pts[152].y},n=Math.hypot(up.x,up.y);up.x/=n;up.y/=n;
+if($('tZ').checked){contorno(cx,pts,'#f0cdb9',1.5*u);const v=mms(),up={x:pts[10].x-pts[152].x,y:pts[10].y-pts[152].y},n=Math.hypot(up.x,up.y);up.x/=n;up.y/=n;
 [[133,173,157,158,159,160,161,246,33],[362,398,384,385,386,387,388,466,263]].forEach(ids=>{const L=ids.map(i=>pts[i]),ew=Math.hypot(L[8].x-L[0].x,L[8].y-L[0].y),sg=Math.sign(L[8].x-L[0].x);
 const at=f=>{const q=f*8,i=Math.min(7,q|0),r=q-i;return{x:L[i].x+(L[i+1].x-L[i].x)*r,y:L[i].y+(L[i+1].y-L[i].y)*r}};
 for(let z=0;z<=7;z++){const p=at(z/7);line(p,{x:p.x+up.x*ew*.25,y:p.y+up.y*ew*.25},'#e0ac9d88',u)}
@@ -131,8 +154,8 @@ $('apl').onclick=()=>{passos();$('passos').hidden=false;$('passos').scrollIntoVi
 ['tM','tS','tZ'].forEach(i=>$(i).onchange=draw);$('mm').oninput=()=>{draw();atual()};
 $('map').onchange=e=>{setMap(e.target.value);draw();atual()};
 
-const stop=()=>{stream?.getTracks().forEach(t=>t.stop());$('camBox').hidden=true};
-async function camera(){stop();try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:face,width:{ideal:1280}}});$('vid').srcObject=stream;$('camBox').hidden=false;await $('vid').play()}
+const stop=()=>{cancelAnimationFrame(raf);stream?.getTracks().forEach(t=>t.stop());$('camBox').hidden=true};
+async function camera(){stop();try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:face,width:{ideal:1280}}});$('vid').srcObject=stream;$('camBox').hidden=false;await $('vid').play();guia()}
 catch(e){say(e.name==='NotAllowedError'?'Câmera bloqueada. Libere a permissão nas configurações do navegador ou envie uma foto.':'Câmera indisponível. Abra pelo link HTTPS ou envie uma foto.')}}
 $('cam').onclick=camera;$('flip').onclick=()=>{face=face==='user'?'environment':'user';camera()};
 $('shot').onclick=()=>{const v=$('vid');if(!v.videoWidth)return;const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);stop();analyze(c,c.width,c.height)};
