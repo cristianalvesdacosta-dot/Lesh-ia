@@ -18,23 +18,32 @@ canvas,video{width:100%;border-radius:12px;display:block}
 dialog{background:var(--bg);color:var(--tx);border:1px solid var(--ro);border-radius:12px;width:min(94vw,480px)}
 img.th{width:100%;max-width:240px;border-radius:8px;display:block}[hidden]{display:none!important}
 @media(min-width:760px){.cols{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}}
+body{background:radial-gradient(ellipse at top,#35262b,#151316 60%) fixed}
+h1{font-size:1.8rem}.card{border:1px solid var(--ln)}.p{background:linear-gradient(135deg,#f0cdb9,#c98c80);border:0}
+button,.btn{min-height:46px}nav{background:#1b171a}.fr{position:relative}
+.fr:after{content:"";position:absolute;inset:10% 22%;border:2px dashed #f0cdb9;border-radius:50%;pointer-events:none}
+.fr i{position:absolute;left:15%;right:15%;top:42%;border-top:1px dashed #f0cdb9}
+#passos li{margin:8px 0}#print{display:none}
+@media print{body{background:#fff;color:#000}header,nav,main,dialog{display:none!important}#print{display:block;padding:10px}#print img{max-width:70%}#print section{break-inside:avoid;border-top:1px solid #999}}
 </style></head><body>
-<header><h1>Lash Mapping Studio</h1><button id="cfg">Backup</button></header>
+<header><h1>Lash Mapping Studio</h1></header>
 <nav><button data-t="an" class="on">Análise IA</button><button data-t="cl">Clientes</button><button data-t="ag">Agenda</button></nav>
 <main>
 <section id="an">
 <div class="row"><button id="cam" class="p">Abrir câmera</button><label class="btn" style="margin:0;color:var(--tx);font-size:1rem">Enviar foto<input id="file" type="file" accept="image/*" hidden></label></div>
-<div id="camBox" hidden><video id="vid" playsinline muted></video><div class="row"><button id="flip">Virar câmera</button><button id="shot" class="p">Tirar foto</button></div></div>
-<p id="msg" role="status">Use uma foto de frente, com boa luz, olhos abertos olhando para a lente.</p>
+<div id="camBox" hidden><div class="fr"><video id="vid" playsinline muted></video><i></i></div><div class="row"><button id="flip">Virar câmera</button><button id="shot" class="p">Tirar foto</button></div></div>
+<p id="msg" role="status">Guia da foto: rosto de frente, boa luz, olhos abertos olhando para a lente. Sem óculos e sem cabelo sobre os olhos.</p>
 <div id="res" class="cols" hidden>
-<div><canvas id="cv"></canvas><div class="row chk"><label><input type="checkbox" id="tM"> 468 pontos</label><label><input type="checkbox" id="tS" checked> Simetria</label><label><input type="checkbox" id="tZ" checked> Mapping</label></div></div>
+<div><canvas id="cv"></canvas><div class="row chk"><label><input type="checkbox" id="tM"> 478 pontos</label><label><input type="checkbox" id="tS" checked> Simetria</label><label><input type="checkbox" id="tZ" checked> Mapping</label></div></div>
 <div><div class="card" id="an_txt"></div>
-<label>Mapping<select id="map"></select></label>
+<label>Estilo<select id="map"></select></label>
 <div class="row"><label>Curvatura<select id="curv"><option>C</option><option>CC</option><option>D</option><option>B</option><option>L</option><option>M</option></select></label><label>Espessura<select id="esp"><option>0.05</option><option selected>0.07</option><option>0.10</option><option>0.12</option><option>0.15</option></select></label></div>
+<label>Técnica<select id="tec"><option>Fio a fio</option><option selected>Volume brasileiro</option><option>Híbrido</option><option>Volume russo</option><option>Mega volume</option></select></label>
 <label>Milímetros por zona (canto interno → externo)</label><div class="z" id="mm"></div>
+<button id="apl" class="p" style="width:100%;margin-top:12px">Aplicar: ver passo a passo</button><div class="card" id="passos" hidden></div>
 <div class="row"><button id="exp">Exportar card PNG</button><button id="save" class="p">Salvar na ficha da cliente</button></div></div></div>
 </section>
-<section id="cl" hidden><input id="q" placeholder="Buscar por nome ou WhatsApp"><div id="lista"></div></section>
+<section id="cl" hidden><input id="q" placeholder="Buscar por nome ou WhatsApp"><div class="row"><button id="out">Baixar backup</button><label class="btn" style="margin:0">Restaurar backup<input id="in" type="file" accept=".json" hidden></label></div><div id="lista"></div></section>
 <section id="ag" hidden><div id="agenda"></div></section>
 </main>
 
@@ -50,8 +59,7 @@ img.th{width:100%;max-width:240px;border-radius:8px;display:block}[hidden]{displ
 <label>Serviço<select id="serv"><option>Manutenção 15 dias</option><option selected>Manutenção 21 dias</option><option>Nova Aplicação</option><option>Remoção</option></select></label>
 <div class="row"><button type="button" id="cancel">Cancelar</button><button class="p">Salvar</button></div></form></dialog>
 
-<dialog id="bk"><h2>Backup</h2><p>Os dados ficam só neste navegador. Exporte com frequência e guarde o arquivo em local seguro.</p><div class="row"><button id="out" class="p">Exportar JSON</button></div><label>Importar backup (substitui os dados atuais)<input id="in" type="file" accept=".json"></label><div class="row"><button id="fechar">Fechar</button></div></dialog>
-
+<div id="print"></div>
 <script type="module">
 const $=i=>document.getElementById(i),cv=$('cv'),cx=cv.getContext('2d');
 const V='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
@@ -62,13 +70,15 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10),br=s=>s.split('-').reverse().join('/');
 const say=t=>$('msg').textContent=t;
 
-const MAPS={Natural:[[8,9,10,11,12,11,10],'Proporções equilibradas: realça sem mudar o desenho do olho.'],
-Gatinho:[[8,9,10,11,12,13,12],'Alonga o canto externo e afasta visualmente os olhos.'],
-Boneca:[[8,10,11,13,11,10,9],'Mais comprimento no centro para abrir o olhar.'],
-Esquilo:[[8,9,10,12,13,11,9],'Pico antes do canto externo: levanta sem pesar a ponta.'],
-'Kim K / Delineado':[[9,12,10,13,11,13,10],'Pontas alternadas criam textura e efeito delineado.']};
+const MAPS={Natural:[[8,9,10,11,12,11,10],'Realça sem mudar o desenho do olho.'],
+Boneca:[[8,9,11,13,13,11,9],'Centro longo e arredondado.'],
+Gatinho:[[8,9,10,11,12,13,12],'Alonga o canto externo.'],
+Esquilo:[[8,9,10,12,13,11,9],'Pico antes do canto: levanta o olhar.'],
+Aberto:[[8,10,11,12,13,11,10],'Pico sobre a íris para abrir o olhar.'],
+Fox:[[7,8,9,10,11,13,13],'Canto externo longo, efeito puxado.']};
 for(const n in MAPS)$('map').add(new Option(n));
-const setMap=n=>$('mm').innerHTML=MAPS[n][0].map((v,i)=>`<input type="number" min="6" max="18" value="${v}" aria-label="Zona ${i+1}">`).join('');
+const setMap=n=>{const v=[...MAPS[n][0]];if(met){const b=met.abr==='Pequeno'?-1:met.abr.startsWith('Grande')?1:0;v.forEach((x,i)=>v[i]=x+b);if(met.inc==='Caído')v[6]--;if(met.dist==='Juntos')v[0]--;if(met.dist==='Afastados')v[0]++}
+$('mm').innerHTML=v.map((x,i)=>`<input type="number" min="6" max="18" value="${x}" aria-label="Zona ${i+1}">`).join('')};
 const mms=()=>[...$('mm').children].map(e=>+e.value);
 
 async function load(){if(lm)return;say('Carregando a IA...');
@@ -89,14 +99,14 @@ const eye=(o,i,t,b)=>({w:d(o,i),h:d(t,b),t:Math.atan2(r(i).y-r(o).y,Math.abs(r(o
 const D=eye(33,133,159,145),E=eye(263,362,386,374),av=k=>(D[k]+E[k])/2,dif=k=>Math.abs(D[k]-E[k])/av(k)*100;
 const t=av('t'),ab=av('h')/av('w'),sp=d(133,362)/av('w'),ip=d(468,473)/d(234,454)*100;
 const inc=t<2?'Caído':t>7?'Puxado / ascendente':'Amendoado',abr=ab<.27?'Pequeno':ab>.37?'Grande / arredondado':'Médio',dist=sp<1.05?'Juntos':sp>1.35?'Afastados':'Proporcionais';
-const s=t<2?'Esquilo':sp<1.05?'Gatinho':sp>1.35||ab<.27?'Boneca':ab>.37?'Gatinho':t>7?'Boneca':'Natural';
-met={inc,abr,dist,s};
+const s=t<2?'Esquilo':sp<1.05?'Gatinho':sp>1.35?'Boneca':ab<.27?'Aberto':ab>.37?'Gatinho':t>7?'Fox':'Natural';
+met={inc,abr,dist,s};$('curv').value=t<2?'L':ab<.27?'CC':s==='Fox'?'M':'C';$('passos').hidden=true;
 $('an_txt').innerHTML=`<b>Sugestão: ${s}</b><br>${MAPS[s][1]}<br><br>Inclinação: ${inc} (D ${D.t.toFixed(1)}°, E ${E.t.toFixed(1)}°)<br>Abertura: ${abr} (${ab.toFixed(2)})<br>Distância: ${dist} (interpupilar ${ip.toFixed(0)}% da largura do rosto)<br>Assimetria: largura ${dif('w').toFixed(1)}%, abertura ${dif('h').toFixed(1)}%, inclinação ${Math.abs(D.t-E.t).toFixed(1)}°`;
 $('map').value=s;setMap(s)}
 
 function line(a,b,c,w){cx.strokeStyle=c;cx.lineWidth=w;cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y);cx.stroke()}
 function draw(){if(!pts)return;cv.width=img.width;cv.height=img.height;cx.drawImage(img,0,0);const u=img.width/600;
-if($('tM').checked){cx.fillStyle='#9ff';pts.slice(0,468).forEach(p=>cx.fillRect(p.x,p.y,1.6*u,1.6*u))}
+if($('tM').checked){pts.forEach((p,i)=>(cx.fillStyle=i<468?'#9ff':'#ff4fa0',cx.fillRect(p.x,p.y,(i<468?1.6:3)*u,(i<468?1.6:3)*u)))}
 if($('tS').checked){const ext=(i,j)=>{const a=pts[i],b=pts[j],x=(b.x-a.x)*.2,y=(b.y-a.y)*.2;line({x:a.x-x,y:a.y-y},{x:b.x+x,y:b.y+y},'#fff9',u)};
 ext(10,152);ext(33,263);ext(133,362);[[33,133],[263,362]].forEach(([o,i])=>line(pts[o],pts[i],'#ffd27f',u))}
 if($('tZ').checked){const v=mms(),up={x:pts[10].x-pts[152].x,y:pts[10].y-pts[152].y},n=Math.hypot(up.x,up.y);up.x/=n;up.y/=n;
@@ -105,8 +115,21 @@ const at=f=>{const q=f*8,i=Math.min(7,q|0),r=q-i;return{x:L[i].x+(L[i+1].x-L[i].
 for(let z=0;z<=7;z++){const p=at(z/7);line(p,{x:p.x+up.x*ew*.25,y:p.y+up.y*ew*.25},'#e0ac9d88',u)}
 v.forEach((m,z)=>{const p=at((z+.5)/7),l=ew*m*.033,s=sg*(z-2)*.12,e={x:p.x+(up.x+s)*l,y:p.y+up.y*l};line(p,e,'#ffc2b0',2*u);
 cx.font=`bold ${Math.max(10,ew*.11)}px sans-serif`;cx.textAlign='center';cx.fillStyle='#fff';cx.strokeStyle='#000';cx.lineWidth=3*u;const y=e.y-4*u-(z%2)*ew*.13;cx.strokeText(m,e.x,y);cx.fillText(m,e.x,y)})})}}
-['tM','tS','tZ'].forEach(i=>$(i).onchange=draw);$('mm').oninput=draw;
-$('map').onchange=e=>{setMap(e.target.value);draw()};
+function passos(){const m=mms(),pico=m.indexOf(Math.max(...m))+1,e=esc($('esp').value);
+$('passos').innerHTML=`<b>${esc($('map').value)}, ${esc($('tec').value)}</b><ol>${[
+'Confirme alergias, higienize os cílios e seque bem.',
+'Com a cliente de olhos fechados, isole os cílios inferiores com pads ou microfita.',
+'Marque 7 zonas no pad, do canto interno ao externo: '+m.join(', ')+' mm.',
+`Separe fios curvatura ${esc($('curv').value)}, espessura ${e}. Confira se o fio natural suporta o peso.`,
+`Aplique os guias nas zonas 1, ${pico} (pico) e 7.`,
+'Preencha entre os guias, isolando cada fio natural, sem encostar na pele (cerca de 0,5 a 1 mm). Alterne os olhos.',
+'Confira se há fios grudados, penteie e compare a simetria.',
+'Oriente os cuidados e marque o retorno.'].map(t=>'<li>'+t+'</li>').join('')}</ol>`}
+const atual=()=>{if(!$('passos').hidden)passos()};
+$('apl').onclick=()=>{passos();$('passos').hidden=false;$('passos').scrollIntoView({behavior:'smooth'})};
+['curv','esp','tec'].forEach(i=>$(i).onchange=atual);
+['tM','tS','tZ'].forEach(i=>$(i).onchange=draw);$('mm').oninput=()=>{draw();atual()};
+$('map').onchange=e=>{setMap(e.target.value);draw();atual()};
 
 const stop=()=>{stream?.getTracks().forEach(t=>t.stop());$('camBox').hidden=true};
 async function camera(){stop();try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:face,width:{ideal:1280}}});$('vid').srcObject=stream;$('camBox').hidden=false;await $('vid').play()}
@@ -118,7 +141,7 @@ $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;stop();const i=new
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),999)}
 $('exp').onclick=()=>{draw();const c=document.createElement('canvas'),x=c.getContext('2d'),w=cv.width,u=w/600;c.width=w;c.height=cv.height+150*u;
 x.fillStyle='#1b1a1d';x.fillRect(0,0,w,c.height);x.drawImage(cv,0,0);x.fillStyle='#e0ac9d';x.font=`italic ${30*u}px Georgia`;x.fillText('Mapping '+$('map').value,20*u,cv.height+42*u);
-x.fillStyle='#fff';x.font=`${21*u}px sans-serif`;[`Curvatura ${$('curv').value}, espessura ${$('esp').value}`,'Interno → externo (mm):',mms().join('  |  ')].forEach((t,i)=>x.fillText(t,20*u,cv.height+(75+i*30)*u));
+x.fillStyle='#fff';x.font=`${21*u}px sans-serif`;[`${$('tec').value}, curvatura ${$('curv').value}, ${$('esp').value}`,'Interno → externo (mm):',mms().join('  |  ')].forEach((t,i)=>x.fillText(t,20*u,cv.height+(75+i*30)*u));
 c.toBlob(b=>download(b,'lash-mapping.png'))};
 
 $('save').onclick=()=>{$('f').reset();$('cid').innerHTML='<option value="">Nova cliente</option>'+db.clients.map(c=>`<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join('');$('novo').hidden=false;$('data').value=iso(new Date());prazo();$('dlg').showModal()};
@@ -129,7 +152,7 @@ $('f').onsubmit=e=>{e.preventDefault();const n=structuredClone(db);let c=n.clien
 if(!c){const nome=$('nome').value.trim(),zap=$('zap').value.replace(/\D/g,'');if(!nome||zap.length<10)return alert('Informe o nome e o WhatsApp com DDD.');c={id:'c'+Date.now(),nome,zap,nasc:$('nasc').value};n.clients.push(c)}
 if($('prazo').value!=='0'&&(!$('rData').value||!$('rHora').value))return alert('Informe data e horário do retorno.');
 c.obs=$('obsC').value;const k=Math.min(1,400/cv.width),t=document.createElement('canvas');t.width=cv.width*k;t.height=cv.height*k;t.getContext('2d').drawImage(cv,0,0,t.width,t.height);
-n.sessions.push({cid:c.id,data:$('data').value,map:$('map').value,curv:$('curv').value,esp:$('esp').value,mm:mms(),cola:$('cola').value,obs:$('obs').value,foto:t.toDataURL('image/jpeg',.6)});
+n.sessions.push({cid:c.id,data:$('data').value,map:$('map').value,curv:$('curv').value,esp:$('esp').value,tec:$('tec').value,mm:mms(),cola:$('cola').value,obs:$('obs').value,foto:t.toDataURL('image/jpeg',.6)});
 if($('prazo').value!=='0')n.appts.push({id:'a'+Date.now(),cid:c.id,data:$('rData').value,hora:$('rHora').value,serv:$('serv').value});
 if(persist(n)){$('dlg').close();render();say('Ficha salva.')}};
 
@@ -139,13 +162,15 @@ return `<div class="card ${a.data<hoje?'atr':a.data===hoje?'hoje':''}"><b>${esc(
 function render(){const ap=[...db.appts].sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora));
 $('agenda').innerHTML=ap.map(apptHTML).join('')||'<p>Nenhum retorno marcado. Salve um atendimento para agendar.</p>';
 const q=$('q').value.toLowerCase(),open=[...document.querySelectorAll('details[open]')].map(e=>e.id);
-$('lista').innerHTML=db.clients.filter(c=>(c.nome+c.zap).toLowerCase().includes(q)).map(c=>`<details class="card" id="${esc(c.id)}" ${open.includes(c.id)?'open':''}><summary><b>${esc(c.nome)}</b> ${esc(c.zap)}</summary><p>${c.nasc?'Nascimento: '+esc(br(c.nasc))+'<br>':''}${esc(c.obs)}</p>${ap.filter(a=>a.cid===c.id).map(apptHTML).join('')}${db.sessions.filter(s=>s.cid===c.id).reverse().map(s=>`<div class="card"><img class="th" src="${esc(s.foto)}" alt="Foto do atendimento"><b>${esc(br(s.data))}: ${esc(s.map)}</b><br>Curvatura ${esc(s.curv)}, ${esc(s.esp)}<br>${esc(s.mm.join(' / '))} mm<br>Cola: ${esc(s.cola)}<br>${esc(s.obs)}</div>`).join('')}<button data-del="${esc(c.id)}">Excluir cliente</button></details>`).join('')||'<p>Nenhuma cliente encontrada.</p>'}
+$('lista').innerHTML=db.clients.filter(c=>(c.nome+c.zap).toLowerCase().includes(q)).map(c=>`<details class="card" id="${esc(c.id)}" ${open.includes(c.id)?'open':''}><summary><b>${esc(c.nome)}</b> ${esc(c.zap)}</summary><p>${c.nasc?'Nascimento: '+esc(br(c.nasc))+'<br>':''}${esc(c.obs)}</p>${ap.filter(a=>a.cid===c.id).map(apptHTML).join('')}${db.sessions.filter(s=>s.cid===c.id).reverse().map(s=>`<div class="card"><img class="th" src="${esc(s.foto)}" alt="Foto do atendimento"><b>${esc(br(s.data))}: ${esc(s.map)}</b><br>${esc(s.tec||'')}<br>Curvatura ${esc(s.curv)}, ${esc(s.esp)}<br>${esc(s.mm.join(' / '))} mm<br>Cola: ${esc(s.cola)}<br>${esc(s.obs)}</div>`).join('')}<button class="p" data-pdf="${esc(c.id)}">Gerar PDF / imprimir</button> <button data-del="${esc(c.id)}">Excluir cliente</button></details>`).join('')||'<p>Nenhuma cliente encontrada.</p>'}
 $('q').oninput=render;
-document.querySelector('main').addEventListener('click',e=>{const {ok,del}=e.target.dataset;
+document.querySelector('main').addEventListener('click',e=>{const {ok,del,pdf}=e.target.dataset;
+if(pdf){const c=db.clients.find(c=>c.id===pdf);$('print').innerHTML=`<h2>Ficha: ${esc(c.nome)}</h2><p>WhatsApp: ${esc(c.zap)}<br>Nascimento: ${c.nasc?esc(br(c.nasc)):'-'}<br>Alergias e observações: ${esc(c.obs)}</p>`+db.sessions.filter(s=>s.cid===pdf).reverse().map(s=>`<section><h3>${esc(br(s.data))}: ${esc(s.map)}</h3><img src="${esc(s.foto)}"><p>${esc(s.tec||'')}, curvatura ${esc(s.curv)}, ${esc(s.esp)}<br>Interno → externo: ${esc(s.mm.join(' / '))} mm<br>Cola: ${esc(s.cola)}<br>${esc(s.obs)}</p></section>`).join('');
+const im=[...$('print').querySelectorAll('img')];Promise.all(im.map(i=>i.decode().catch(()=>{}))).then(()=>print());return}
 if(ok&&confirm('Marcar como concluído?'))persist({...db,appts:db.appts.filter(a=>a.id!==ok)});
 else if(del&&confirm('Excluir a cliente e todo o histórico?'))persist({clients:db.clients.filter(c=>c.id!==del),sessions:db.sessions.filter(s=>s.cid!==del),appts:db.appts.filter(a=>a.cid!==del)});else return;render()});
 document.querySelector('nav').onclick=e=>{const t=e.target.dataset.t;if(!t)return;stop();['an','cl','ag'].forEach(i=>$(i).hidden=i!==t);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b===e.target));render()};
-$('cfg').onclick=()=>$('bk').showModal();$('fechar').onclick=()=>$('bk').close();
+
 $('out').onclick=()=>download(new Blob([JSON.stringify(db)],{type:'application/json'}),`backup-lash-${iso(new Date())}.json`);
 $('in').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(![d.clients,d.sessions,d.appts].every(Array.isArray))throw 0;
 if(confirm('Substituir todos os dados atuais?')&&persist(d)){render();alert('Backup importado.')}}catch(x){alert('Arquivo de backup inválido.')}e.target.value=''};
